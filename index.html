@@ -2957,15 +2957,22 @@ function renderAdminView(){
       if(error || !data || !data.length) return;
       const total = data.reduce((a,r)=>a+r.qty,0);
       const nmodel = r=> r.model_raw ? itemName(r.model_raw) : (lang==='zh' ? '（无订单记录）' : '(주문 기록 없음)');
-      const byModel = new Map();
-      data.forEach(r=>{ const k = nmodel(r); byModel.set(k, (byModel.get(k)||0) + r.qty); });
+      const nco = r=> r.company || (lang==='zh' ? '（公司不明）' : '(회사 미상)');
+      const byCo = new Map();
+      data.forEach(r=>{ const c = nco(r); if(!byCo.has(c)) byCo.set(c, { q:0, m:new Map() }); const o = byCo.get(c); const k = nmodel(r); o.q += r.qty; o.m.set(k, (o.m.get(k)||0) + r.qty); });
       const card = h('div',{class:'card'});
       const range = fromInput.value===toInput.value ? fromInput.value : fromInput.value+' ~ '+toInput.value;
       card.appendChild(h('div',{class:'flexbetween'},[
         h('div',{style:'font-weight:700;color:var(--success)',text:(lang==='zh'?'线上入库（配送到货·自提） · ':'온라인 입고 (배송 도착·픽업) · ')+range}),
         h('span',{class:'pill',text:total+t('unit')})
       ]));
-      [...byModel.entries()].sort((a,b)=>b[1]-a[1]).forEach(([k,q])=>card.appendChild(h('div',{class:'itemline'},[h('span',{text:k}),h('span',{class:'pill',text:q+t('unit')})])));
+      [...byCo.entries()].sort((a,b)=>b[1].q-a[1].q).forEach(([co,o])=>{
+        card.appendChild(h('div',{class:'flexbetween',style:'margin-top:10px;padding-top:8px;border-top:1px solid var(--border)'},[
+          h('span',{style:'font-weight:800',text:co}),
+          h('span',{class:'pill',style:'font-weight:800',text:o.q+t('unit')})
+        ]));
+        [...o.m.entries()].sort((a,b)=>b[1]-a[1]).forEach(([k,q])=>card.appendChild(h('div',{class:'itemline',style:'padding-left:10px'},[h('span',{text:k}),h('span',{class:'pill',text:q+t('unit')})])));
+      });
       const det = h('details',{style:'margin-top:8px'});
       det.appendChild(h('summary',{style:'cursor:pointer;font-size:12.5px;color:var(--muted)',text:lang==='zh'?'查看订单号·运单号':'주문번호·운송장 보기'}));
       data.slice().sort((a,b)=>(a.d<b.d?1:a.d>b.d?-1:0)).forEach(r=>{
