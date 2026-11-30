@@ -918,11 +918,11 @@ const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'
 const opt=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('');
 
 async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
-function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist()}
+function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep()}
 function render(){
- const T=[['in','입고'],['out','출고'],['stock','재고'],['hist','내역·딩톡'],['bak','백업·조회']];
+ const T=[['in','입고'],['out','출고'],['stock','재고'],['rep','출고 현황'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
  root.innerHTML=`<div class="tabs">${T.map(([k,n])=>`<div class="tab${S.tab===k?' active':''}" onclick="IM.setTab('${k}')">${n}</div>`).join('')}</div><div id="body"></div>`;
- ({in:drawIn,out:drawOut,stock:drawStock,hist:drawHist,bak:drawBak})[S.tab]()}
+ ({in:drawIn,out:drawOut,stock:drawStock,rep:drawRep,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
 
 /* ---------- 입고 / 출고 공통 스캔 ---------- */
 function d(k,def){return S.draft[k]!==undefined?S.draft[k]:def}
@@ -1060,9 +1060,80 @@ async function backup(){const b=$('#bk');b.disabled=true;const rows=[['IMEI','�
  try{let off=0;for(;;){const p=await rpc('imei_units_page',{p_offset:off,p_limit:1000});p.forEach(x=>rows.push(["'"+x.imei,x.company,x.warehouse,x.source,rawName(x.model_raw),x.in_batch_no,fmt(x.in_at),x.in_by_name,x.out_batch_no,fmt(x.out_at),x.invoice_no,fmt(x.ding_in_at),fmt(x.ding_out_at),x.voided?'취소':'']));off+=p.length;$('#bkm').textContent=off+'건…';if(p.length<1000)break}
   csv(rows,'IMEI전체_'+new Date().toISOString().slice(0,10)+'.csv');$('#bkm').textContent=(rows.length-1)+'건 저장했습니다'}catch(e){$('#bkm').textContent='오류: '+(e.message||e)}b.disabled=false}
 
+/* ---------- 출고 현황 (날짜·요일별) ---------- */
+const WD=['일','월','화','수','목','금','토'];
+const kd=dt=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(dt);return p};
+function drawRep(){
+ const to=kd(new Date()),fr=kd(new Date(Date.now()-29*864e5));
+ $('#body').innerHTML=`<div class="im-card"><div class="im-row"><div><label class="l">시작일</label><input type="date" id="rf" value="${d('rf',fr)}" onchange="IM.sd('rf',this.value)"></div><div><label class="l">종료일</label><input type="date" id="rt" value="${d('rt',to)}" onchange="IM.sd('rt',this.value)"></div><button class="fix pri" onclick="IM.loadRep()">조회</button></div></div><div id="rp" class="im-card mut">불러오는 중…</div>`}
+async function loadRep(){
+ const f=$('#rf'),t=$('#rt');if(!f)return;const el=$('#rp');el.textContent='불러오는 중…';
+ try{
+  const rows=[];for(let off=0;;off+=0){const r=await rpc('imei_out_daily',{p_from:f.value,p_to:t.value});r.forEach(x=>rows.push(x));break}
+  if(!rows.length){el.textContent='이 기간에 출고 기록이 없습니다';return}
+  const cos=[...new Set(rows.map(r=>r.company))].sort();
+  const day={},wd={},mod={};let tot=0;
+  rows.forEach(r=>{const q=+r.qty;tot+=q;(day[r.d]=day[r.d]||{})[r.company]=((day[r.d]||{})[r.company]||0)+q;
+   const w=new Date(r.d+'T00:00:00+09:00').getUTCDay();const wk=(new Date(r.d+'T12:00:00Z')).getUTCDay();wd[wk]=(wd[wk]||0)+q;
+   const mk=r.model_raw;(mod[mk]=mod[mk]||{});mod[mk][r.company]=(mod[mk][r.company]||0)+q});
+  const days=Object.keys(day).sort().reverse();
+  const nd=days.length;
+  el.className='im-card';
+  el.innerHTML=`<div class="bold">기간 합계 <span class="im-chip g">${tot.toLocaleString()}대</span> <span class="small mut">출고한 날 ${nd}일 · 하루 평균 ${Math.round(tot/nd).toLocaleString()}대</span></div>
+  <div class="bold" style="margin-top:14px">요일별 합계</div><table><tr>${[1,2,3,4,5,6,0].map(k=>`<th class="n">${WD[k]}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(k=>`<td class="n">${(wd[k]||0).toLocaleString()}</td>`).join('')}</tr></table>
+  <div class="bold" style="margin-top:14px">날짜별</div><table><tr><th>날짜</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${days.map(k=>{const w=WD[new Date(k+'T12:00:00Z').getUTCDay()];const sm=Object.values(day[k]).reduce((a,b)=>a+b,0);return `<tr><td>${k.slice(5)} (${w})</td>${cos.map(c=>`<td class="n">${(day[k][c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${sm.toLocaleString()}</td></tr>`}).join('')}</table>
+  <div class="bold" style="margin-top:14px">모델별</div><table><tr><th>모델</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${Object.entries(mod).sort((a,b)=>Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0)).map(([k,v])=>`<tr><td>${esc(rawName(k))}</td>${cos.map(c=>`<td class="n">${(v[c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${Object.values(v).reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`).join('')}</table>`
+ }catch(e){el.textContent='오류: '+(e.message||e)}}
+
+/* ---------- 엑셀 가져오기 (딩톡 출고 양식) ---------- */
+let IMP=null;
+function drawImp(){
+ $('#body').innerHTML=`<div class="im-card"><div class="bold">딩톡 출고 엑셀 가져오기</div><div class="small mut" style="margin:4px 0 10px">딩톡에서 내려받은 출고 엑셀을 선택하면 먼저 검사만 하고, 확인 후 "넣기"를 눌러야 저장됩니다. 같은 파일을 다시 넣어도 중복은 자동으로 건너뜁니다. 가져온 출고는 "입고 기록이 없는 과거 출고"로 들어가며, 재고 계산에는 포함되지 않습니다.</div><input type="file" id="impf" accept=".xlsx,.xls" onchange="IM.impPick(this)"><div id="impr" style="margin-top:12px"></div></div>`}
+const cleanModel=m=>String(m||'').replace(/\s*\|\s*/g,' ').replace(/\s+/g,' ').trim();
+async function impPick(inp){
+ const f=inp.files[0];if(!f)return;const el=$('#impr');el.innerHTML='<span class="mut">파일을 읽는 중…</span>';
+ try{
+  const X=await loadSheetJS();const wb=X.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+  const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false,defval:null});
+  const title=String(rows[0]&&rows[0][0]||'');
+  if(!/출고|出库/.test(title)){el.innerHTML='<div class="box wr">출고 양식이 아닌 것 같습니다 (첫 칸: '+esc(title)+'). 입고 파일은 아직 지원하지 않습니다.</div>';return}
+  const cmap={};S.opts.company.forEach(c=>{if(c.extra)cmap[c.extra.replace(/\s+/g,'').toLowerCase()]=c.value;cmap[c.value.toLowerCase()]=c.value});
+  const batches=[];let cur=null;const rec=[],exc=[];const unmapped=new Set();
+  for(let i=2;i<rows.length;i++){const r=rows[i];
+   if(r[2]){const co=cmap[String(r[3]||'').replace(/\s+/g,'').toLowerCase()];if(!co)unmapped.add(String(r[3]));
+    const wh=/seoul/i.test(r[4])?'서울':/busan/i.test(r[4])?'부산':null;const ds=String(r[1]||'').trim();
+    cur={no:String(r[2]),company:co,warehouse:wh,invoice:r[5]?String(r[5]):'',at:/^\d{8}$/.test(ds)?`${ds.slice(0,4)}-${ds.slice(4,6)}-${ds.slice(6,8)}T12:00:00+09:00`:null,by:r[20]?String(r[20]):'',imeis:[]};batches.push(cur)}
+   if(!cur||r[6]==null||String(r[6]).trim()==='')continue;
+   const raw=String(r[6]).trim();let v=null,how='';
+   if(/^\d{15}$/.test(raw)){if(luhn(raw))v=raw;else exc.push([raw,cur.no,'검산 불일치'])}
+   else if(/^\d{14}$/.test(raw)&&luhn('3'+raw)){v='3'+raw;how='앞에 3 추가'}
+   else if(/^\d{16,}$/.test(raw)&&luhn(raw.slice(0,15))){v=raw.slice(0,15);how='앞 15자리만 사용'}
+   else exc.push([raw,cur.no,/^[A-Za-z0-9]{10,12}$/.test(raw)&&/[A-Za-z]/.test(raw)?'애플 일련번호로 보임':'IMEI 형식이 아님']);
+   if(v){if(how)rec.push([raw,v,how,cur.no]);cur.imeis.push({imei:v,model:cleanModel(r[7])})}}
+  const bad=batches.filter(b=>!b.company||!b.warehouse||!b.at);
+  const n=batches.reduce((a,b)=>a+b.imeis.length,0);
+  IMP={batches:batches.filter(b=>b.company&&b.warehouse&&b.at&&b.imeis.length),exc,rec};
+  const dates=batches.map(b=>b.at).filter(Boolean).sort();
+  const wdc={};batches.forEach(b=>{if(b.at){const k=new Date(b.at.slice(0,10)+'T12:00:00Z').getUTCDay();wdc[k]=(wdc[k]||0)+b.imeis.length}});
+  const byco={};batches.forEach(b=>{byco[b.company]=(byco[b.company]||0)+b.imeis.length});
+  el.innerHTML=`<div class="box okb"><b>검사 결과</b> · 배치 ${IMP.batches.length}개 · 넣을 수 있는 IMEI <b>${n.toLocaleString()}대</b> · 기간 ${dates[0]?.slice(0,10)} ~ ${dates[dates.length-1]?.slice(0,10)}<br>${Object.entries(byco).map(([k,v])=>esc(k)+' '+v.toLocaleString()+'대').join(' · ')}</div>
+  ${unmapped.size?`<div class="box err">회사명을 알 수 없습니다: ${[...unmapped].map(esc).join(', ')} — 이 배치는 제외됩니다</div>`:''}${bad.length&&!unmapped.size?`<div class="box err">정보가 빠진 배치 ${bad.length}개는 제외됩니다</div>`:''}
+  ${rec.length?`<details><summary class="small bold">자동 보정 ${rec.length}건 (확인용)</summary><div class="small">${rec.map(x=>esc(x[0]+' → '+x[1]+' ('+x[2]+')')).join('<br>')}</div></details>`:''}
+  ${exc.length?`<div class="box wr small"><b>제외 ${exc.length}건</b> (IMEI가 아니거나 잘못된 번호) <button class="sm" onclick="IM.impExc()">목록 CSV</button><br>${exc.slice(0,8).map(x=>esc(x[0]+' — '+x[2])).join('<br>')}${exc.length>8?'<br>…':''}</div>`:''}
+  <button class="pri" id="impgo" style="width:100%;min-height:46px;margin-top:8px" onclick="IM.impGo()">${n.toLocaleString()}대 넣기</button><div id="impp" class="small" style="margin-top:8px"></div>`
+ }catch(e){el.innerHTML='<div class="box err">파일을 읽지 못했습니다: '+esc(e.message||e)+'</div>'}}
+function impExc(){csv([['값','배치','사유']].concat(IMP.exc),'제외목록.csv')}
+async function impGo(){
+ if(!IMP)return;const b=$('#impgo');b.disabled=true;const p=$('#impp');let done=0,nu=0,sk=0,nb=0;
+ const all=IMP.batches;let i=0;
+ try{while(i<all.length){let chunk=[],c=0;while(i<all.length&&(c<2000||!chunk.length)){chunk.push({no:all[i].no,company:all[i].company,warehouse:all[i].warehouse,invoice:all[i].invoice,at:all[i].at,by:all[i].by,imeis:all[i].imeis});c+=all[i].imeis.length;i++}
+   const r=await rpc('imei_import_out',{p_batches:chunk});nu+=r.units;sk+=r.skipped;nb+=r.batches;done+=c;p.textContent=`진행 ${done.toLocaleString()} / ${IMP.batches.reduce((a,x)=>a+x.imeis.length,0).toLocaleString()}대…`}
+  p.innerHTML=`<div class="box okb"><b>완료</b> · 새로 들어간 IMEI ${nu.toLocaleString()}대 (배치 ${nb}개) · 이미 있어 건너뜀 ${sk.toLocaleString()}대</div>`;IMP=null}
+ catch(e){p.innerHTML='<div class="box err">중간에 멈췄습니다: '+esc(e.message||e)+'<br>같은 파일을 다시 넣으면 이어서 처리됩니다(중복은 건너뜀).</div>';b.disabled=false}}
+
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={S,lsSet,mount,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={S,lsSet,mount,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4308,7 +4379,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261130-175300';
+const BUILD = 'b20261130-182000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
