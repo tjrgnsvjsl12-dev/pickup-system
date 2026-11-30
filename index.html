@@ -2969,7 +2969,7 @@ function renderAdminView(){
       [...byCo.entries()].sort((a,b)=>b[1].q-a[1].q).forEach(([co,o])=>{
         card.appendChild(h('div',{class:'flexbetween',style:'margin-top:10px;padding-top:8px;border-top:1px solid var(--border)'},[
           h('span',{style:'font-weight:800',text:co}),
-          h('span',{class:'pill',style:'font-weight:800',text:o.q+t('unit')})
+          o.m.size>1 ? h('span',{class:'pill',style:'font-weight:800',text:o.q+t('unit')}) : h('span')
         ]));
         [...o.m.entries()].sort((a,b)=>b[1]-a[1]).forEach(([k,q])=>card.appendChild(h('div',{class:'itemline',style:'padding-left:10px'},[h('span',{text:k}),h('span',{class:'pill',text:q+t('unit')})])));
       });
