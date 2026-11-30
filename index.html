@@ -923,7 +923,7 @@ async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;r
 function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist()}
 function render(){
  const T=[['in','입고'],['out','출고'],['stock','재고'],['hist','내역·딩톡'],['bak','백업·조회']];
- $('#main').innerHTML=`<div class="im-tabs">${T.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="IM.setTab('${k}')">${n}</button>`).join('')}</div><div id="body"></div>`;
+ root.innerHTML=`<div class="im-tabs">${T.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="IM.setTab('${k}')">${n}</button>`).join('')}</div><div id="body"></div>`;
  ({in:drawIn,out:drawOut,stock:drawStock,hist:drawHist,bak:drawBak})[S.tab]()}
 
 /* ---------- 입고 / 출고 공통 스캔 ---------- */
@@ -4294,7 +4294,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261130-175000';
+const BUILD = 'b20261130-173600';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
