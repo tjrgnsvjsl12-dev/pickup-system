@@ -931,7 +931,7 @@ function scanBox(){return `<div class="im-card"><label class="l">IMEI 스캔 (15
  <div class="im-row" style="margin-top:10px;align-items:center"><div><span class="big" id="cnt">${S.scans.length}</span> <span class="mut">대</span></div><div id="msg" class="small"></div>
  <button class="fix" onclick="IM.undoLast()">마지막 취소</button><button class="fix bad" onclick="IM.clearScans()">전체 지움</button></div>
  <div class="small mut" style="margin-top:6px">붙여넣기도 가능합니다(줄바꿈 구분). 임시 저장되어 새로고침해도 남습니다.</div>
- <details style="margin-top:8px"><summary class="small mut">여러 개 한꺼번에 붙여넣기</summary><textarea id="bulk" rows="4" placeholder="IMEI를 줄마다 하나씩"></textarea><button class="sm" style="margin-top:6px" onclick="IM.bulkAdd()">추가</button></details>
+ <div style="margin-top:12px"><label class="l">여러 개 한꺼번에 붙여넣기 (엑셀에서 IMEI 세로로 복사 → 여기에 붙여넣기)</label><textarea id="bulk" rows="5" placeholder="엑셀에서 IMEI 열을 복사해 붙여넣으면 바로 검사해서 추가합니다" onpaste="setTimeout(()=>IM.bulkAdd(),50)"></textarea><div class="im-row" style="margin-top:6px;align-items:center"><button class="sm fix" onclick="IM.bulkAdd()">추가</button><span id="bmsg" class="small"></span></div><div id="bbad"></div></div>
  <div class="list" id="lst" style="margin-top:10px"></div></div>`}
 function drawList(){const l=$('#lst');if(!l)return;l.innerHTML=S.scans.slice().reverse().slice(0,200).map((x,i)=>`<div><span>${esc(x)}</span><span class="mut">${S.scans.length-i}</span></div>`).join('')||'<div class="mut">아직 없습니다</div>';$('#cnt').textContent=S.scans.length}
 function note(t,c){const m=$('#msg');if(m){m.className='small';m.style.color=c==='r'?'var(--bad)':'var(--ok)';m.textContent=t}}
@@ -945,7 +945,23 @@ async function tryAdd(v){
 function bad(t){beep(false);note('✖ '+t,'r');const i=$('#sc');if(i){i.classList.add('flash');setTimeout(()=>i.classList.remove('flash'),500)}}
 let busy=false;
 async function onScan(el,force){const v=el.value.trim();if(busy)return;if(v.length>=15||(force&&v)){busy=true;el.value='';await tryAdd(v);busy=false;el.focus()}}
-async function bulkAdd(){const ls=$('#bulk').value.split(/[\s,]+/).filter(Boolean);let ok=0,no=0;for(const v of ls){if(await tryAdd(v))ok++;else no++}$('#bulk').value='';note(`추가 ${ok}건 · 제외 ${no}건`,no?'r':'g')}
+async function bulkAdd(){
+ const ta=$('#bulk');const raw=ta.value;if(!raw.trim())return;
+ const toks=raw.split(/[\s,;\t"']+/).map(x=>x.trim()).filter(Boolean);
+ const bad=[];const good=[];const seen=new Set(S.scans);
+ for(const v of toks){
+  if(!/^\d{15}$/.test(v)){bad.push([v,'15자리 숫자가 아닙니다']);continue}
+  if(!luhn(v)){bad.push([v,'검산 불일치(잘못된 번호)']);continue}
+  if(seen.has(v)){bad.push([v,'중복']);continue}
+  seen.add(v);good.push(v)}
+ let ok=good;
+ if(S.tab==='out'&&good.length){
+  try{ok=[];for(let k=0;k<good.length;k+=500){const r=await rpc('imei_out_check',{p_company:d('oc',''),p_imeis:good.slice(k,k+500)});r.forEach(x=>{if(x.ok)ok.push(x.imei);else bad.push([x.imei,x.reason])})}}
+  catch(e){$('#bmsg').textContent='확인 실패: '+(e.message||e);return}}
+ ok.forEach(v=>S.scans.push(v));lsSet('imei_scans_'+S.tab,S.scans);ta.value='';drawList();
+ const m=$('#bmsg');m.style.color=bad.length?'var(--bad)':'var(--ok)';m.textContent=`추가 ${ok.length}건 · 제외 ${bad.length}건`;
+ $('#bbad').innerHTML=bad.length?`<div class="box err small"><b>제외 ${bad.length}건</b><br>${bad.slice(0,100).map(x=>esc(x[0]+' — '+x[1])).join('<br>')}${bad.length>100?'<br>…':''}</div>`:'';
+ beep(!bad.length)}
 function undoLast(){S.scans.pop();lsSet('imei_scans_'+S.tab,S.scans);drawList()}
 function clearScans(){if(!S.scans.length)return;if(!confirm(S.scans.length+'건을 모두 지울까요?'))return;S.scans=[];lsSet('imei_scans_'+S.tab,[]);drawList()}
 function resBox(){const r=S.res;if(!r)return '';
@@ -4292,7 +4308,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261130-174400';
+const BUILD = 'b20261130-175300';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
