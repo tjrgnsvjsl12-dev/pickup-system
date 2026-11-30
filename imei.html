@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IMEI 입고·출고 (시험판)</title>
+<style>
+:root{--bg:#f4f5f7;--surf:#fff;--ink:#101828;--ink2:#344054;--mut:#667085;--line:#e4e7ec;--pri:#2f55d4;--pri2:#2444b8;--pri-s:#eef2ff;--ok:#0e7a43;--ok-s:#e8f6ee;--warn:#b54708;--warn-s:#fff4e5;--bad:#b42318;--bad-s:#fde8e6}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:0 18px;height:56px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header b{font-size:17px}header .sp{flex:1}
+select,input,textarea,button{font:inherit}
+select,input,textarea{border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:#fff;color:var(--ink);width:100%;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-s)}
+button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 15px;cursor:pointer;min-height:40px;font-weight:550;color:var(--ink2)}
+button:hover{background:#f9fafb}button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}button.pri:hover{background:var(--pri2)}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.bad{color:var(--bad);border-color:#f3c4bf}button.sm{min-height:30px;padding:3px 11px;font-size:13px;border-radius:8px}
+main{max-width:1040px;margin:0 auto;padding:16px 16px 70px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border-radius:20px}.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1;min-width:130px}.row>.fix{flex:none;min-width:0}
+label.l{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:0 0 4px}
+.mut{color:var(--mut)}.small{font-size:12.5px}.bold{font-weight:650}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef0f3;vertical-align:top}th{font-size:12px;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.box{padding:10px 13px;border-radius:10px;margin:8px 0}
+.err{background:var(--bad-s);color:var(--bad)}.okb{background:var(--ok-s);color:var(--ok)}.wr{background:var(--warn-s);color:var(--warn)}
+.scan{font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums;padding:14px}
+.scan.flash{background:var(--bad-s);border-color:var(--bad)}
+.big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 9px;border-radius:12px;font-size:12px;font-weight:650;background:var(--pri-s);color:var(--pri)}
+.chip.g{background:var(--ok-s);color:var(--ok)}.chip.r{background:var(--bad-s);color:var(--bad)}.chip.w{background:var(--warn-s);color:var(--warn)}
+.list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums}
+.list div{display:flex;justify-content:space-between;padding:4px 10px;border-bottom:1px solid #f1f2f4}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><b>IMEI 입고·출고</b><span class="chip w">시험판</span><span class="sp"></span><span id="who" class="small bold"></span><button class="sm" onclick="logout()" id="lo" style="display:none">로그아웃</button></header>
+<main id="main"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL="https://etgcjgeqnzqisxokycfh.supabase.co";
+const SB_KEY="sb_publishable_GeVNu4dRdz2fvxnRT8v5aw_0JqLJJyn";
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'pm-imei-auth'}});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LINEUP=[
+ ['iPhone 18 Pro Max','iphone18promax',['256GB','512GB','1TB','2TB'],['black','silver','glacier','burgundy']],
+ ['iPhone 18 Pro','iphone18pro',['256GB','512GB','1TB','2TB'],['black','silver','glacier','burgundy']],
+ ['iPhone Duo','iphone duo',['256GB','512GB','1TB','2TB'],['night sky','star white']]];
+const rawName=raw=>{raw=String(raw||'');const m=LINEUP.find(x=>raw.startsWith(x[1]+' '));if(!m)return raw;const rest=raw.slice(m[1].length+1).replace(/\s*kr spec$/,'');return m[0]+' '+rest};
+let S={tab:'in',opts:{company:[],source:[]},scans:[],draft:{},res:null,log:[],stock:[],batches:[],view:null,me:null};
+function luhn(p){if(!/^\d{15}$/.test(p))return false;let s=0;for(let i=1;i<=15;i++){let d=+p[15-i];if(i%2===0){d*=2;if(d>9)d-=9}s+=d}return s%10===0}
+let ac;function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=ok?880:220;g.gain.value=.08;o.start();o.stop(ac.currentTime+(ok?.06:.35))}catch(e){}}
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+const opt=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('');
+
+async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
+function login(msg){$('#lo').style.display='none';$('#main').innerHTML=`<div class="card" style="max-width:360px;margin:50px auto"><div class="bold" style="font-size:19px;margin-bottom:12px">로그인</div>
+<label class="l">ID / Email</label><input id="e" type="email" autocomplete="username"><div style="height:10px"></div><label class="l">Password</label><input id="p" type="password" autocomplete="current-password">
+<div class="small" style="color:var(--bad);min-height:20px;margin:6px 0">${esc(msg||'')}</div><button class="pri" style="width:100%" onclick="doLogin()">로그인</button></div>`;
+ $('#p').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()})}
+async function doLogin(){const {error}=await sb.auth.signInWithPassword({email:$('#e').value.trim(),password:$('#p').value});if(error){login('로그인에 실패했습니다');return}boot()}
+async function logout(){await sb.auth.signOut();login()}
+async function boot(){
+ try{const {data}=await sb.auth.getSession();if(!data.session){login();return}
+  let ok=false;try{ok=await rpc('imei_can')}catch(e){}
+  if(!ok){$('#main').innerHTML='<div class="card">IMEI 권한이 없는 계정입니다. 관리자에게 요청하세요.</div><button onclick="logout()">로그아웃</button>';return}
+  $('#lo').style.display='';$('#who').textContent=data.session.user.email.split('@')[0];
+  const o=await rpc('imei_options_list');S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};
+  S.draft=lsGet('imei_draft')||{};S.scans=(lsGet('imei_scans_'+S.tab)||[]);
+  render()}catch(e){$('#main').innerHTML='<div class="card err">연결하지 못했습니다: '+esc(e.message||e)+'</div><button onclick="boot()">다시 시도</button>'}}
+
+function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist()}
+function render(){
+ const T=[['in','입고'],['out','출고'],['stock','재고'],['hist','내역·딩톡'],['bak','백업·조회']];
+ $('#main').innerHTML=`<div class="tabs">${T.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="setTab('${k}')">${n}</button>`).join('')}</div><div id="body"></div>`;
+ ({in:drawIn,out:drawOut,stock:drawStock,hist:drawHist,bak:drawBak})[S.tab]()}
+
+/* ---------- 입고 / 출고 공통 스캔 ---------- */
+function d(k,def){return S.draft[k]!==undefined?S.draft[k]:def}
+function sd(k,v){S.draft[k]=v;lsSet('imei_draft',S.draft)}
+function scanBox(){return `<div class="card"><label class="l">IMEI 스캔 (15자리 숫자만 받습니다)</label><input id="sc" class="scan" inputmode="numeric" autocomplete="off" placeholder="여기에 스캔" oninput="onScan(this)" onkeydown="if(event.key==='Enter')onScan(this,true)">
+ <div class="row" style="margin-top:10px;align-items:center"><div><span class="big" id="cnt">${S.scans.length}</span> <span class="mut">대</span></div><div id="msg" class="small"></div>
+ <button class="fix" onclick="undoLast()">마지막 취소</button><button class="fix bad" onclick="clearScans()">전체 지움</button></div>
+ <div class="small mut" style="margin-top:6px">붙여넣기도 가능합니다(줄바꿈 구분). 임시 저장되어 새로고침해도 남습니다.</div>
+ <details style="margin-top:8px"><summary class="small mut">여러 개 한꺼번에 붙여넣기</summary><textarea id="bulk" rows="4" placeholder="IMEI를 줄마다 하나씩"></textarea><button class="sm" style="margin-top:6px" onclick="bulkAdd()">추가</button></details>
+ <div class="list" id="lst" style="margin-top:10px"></div></div>`}
+function drawList(){const l=$('#lst');if(!l)return;l.innerHTML=S.scans.slice().reverse().slice(0,200).map((x,i)=>`<div><span>${esc(x)}</span><span class="mut">${S.scans.length-i}</span></div>`).join('')||'<div class="mut">아직 없습니다</div>';$('#cnt').textContent=S.scans.length}
+function note(t,c){const m=$('#msg');if(m){m.className='small';m.style.color=c==='r'?'var(--bad)':'var(--ok)';m.textContent=t}}
+async function tryAdd(v){
+ v=v.trim();if(!v)return false;
+ if(!/^\d{15}$/.test(v)){bad('15자리 숫자가 아닙니다: '+v);return false}
+ if(!luhn(v)){bad('검산 불일치(잘못 읽힘): '+v);return false}
+ if(S.scans.includes(v)){bad('이미 스캔함: '+v);return false}
+ if(S.tab==='out'){try{const r=await rpc('imei_out_check',{p_company:d('oc',''),p_imeis:[v]});if(r[0]&&!r[0].ok){bad(r[0].reason+': '+v);return false}}catch(e){bad('확인 실패: '+(e.message||e));return false}}
+ S.scans.push(v);lsSet('imei_scans_'+S.tab,S.scans);beep(true);note('✔ '+v,'g');drawList();return true}
+function bad(t){beep(false);note('✖ '+t,'r');const i=$('#sc');if(i){i.classList.add('flash');setTimeout(()=>i.classList.remove('flash'),500)}}
+let busy=false;
+async function onScan(el,force){const v=el.value.trim();if(busy)return;if(v.length>=15||(force&&v)){busy=true;el.value='';await tryAdd(v);busy=false;el.focus()}}
+async function bulkAdd(){const ls=$('#bulk').value.split(/[\s,]+/).filter(Boolean);let ok=0,no=0;for(const v of ls){if(await tryAdd(v))ok++;else no++}$('#bulk').value='';note(`추가 ${ok}건 · 제외 ${no}건`,no?'r':'g')}
+function undoLast(){S.scans.pop();lsSet('imei_scans_'+S.tab,S.scans);drawList()}
+function clearScans(){if(!S.scans.length)return;if(!confirm(S.scans.length+'건을 모두 지울까요?'))return;S.scans=[];lsSet('imei_scans_'+S.tab,[]);drawList()}
+function resBox(){const r=S.res;if(!r)return '';
+ let h=`<div class="box ${r.saved?'okb':'wr'}"><b>${r.saved}대 ${S.tab==='in'?'입고':'출고'} 저장</b>${r.batch_no?' · '+esc(r.batch_no):''}</div>`;
+ if(r.summary&&r.summary.length)h+=`<div class="small">${r.summary.map(s=>esc(rawName(s.model_raw))+' × '+s.qty).join('<br>')}</div>`;
+ if(r.notes&&r.notes.length)h+=`<div class="box wr small">${r.notes.map(n=>esc(n.imei+' '+n.note)).join('<br>')}</div>`;
+ if(r.rejected&&r.rejected.length)h+=`<div class="box err small"><b>제외 ${r.rejected.length}건</b><br>${r.rejected.map(n=>esc(n.imei+' — '+n.reason)).join('<br>')}</div>`;
+ return h}
+
+function drawIn(){
+ const c=d('ic',''),w=d('iw','서울'),s=d('is',''),m=d('im',''),cap=d('icap',''),col=d('icol','');
+ const M=LINEUP.find(x=>x[1]===m);
+ $('#body').innerHTML=`<div class="card"><div class="row">
+ <div><label class="l">출처</label><select onchange="sd('is',this.value)">${opt(S.opts.source.map(x=>x.value),s,'선택')}</select></div>
+ <div><label class="l">회사</label><select onchange="sd('ic',this.value)">${opt(S.opts.company.map(x=>x.value),c,'선택')}</select></div>
+ <div><label class="l">창고</label><select onchange="sd('iw',this.value)">${opt(['서울','부산'],w)}</select></div></div>
+ <div class="row" style="margin-top:10px">
+ <div><label class="l">모델</label><select onchange="sd('im',this.value);sd('icap','');sd('icol','');drawIn()"><option value="">선택</option>${LINEUP.map(x=>`<option value="${x[1]}" ${x[1]===m?'selected':''}>${x[0]}</option>`).join('')}</select></div>
+ <div><label class="l">용량</label><select onchange="sd('icap',this.value)">${opt(M?M[2]:[],cap,'선택')}</select></div>
+ <div><label class="l">색상</label><select onchange="sd('icol',this.value)">${opt(M?M[3]:[],col,'선택')}</select></div></div>
+ <div class="row" style="margin-top:10px"><div><label class="l">메모(선택)</label><input value="${esc(d('inote',''))}" onchange="sd('inote',this.value)"></div>
+ <button class="fix sm" onclick="addSource()">+ 출처 추가</button></div>
+ <div class="small mut" style="margin-top:6px">모델·용량·색상을 바꾸면 이어서 다른 모델을 스캔할 수 있습니다(스캔 목록은 저장 때 한 묶음이 됩니다).</div></div>
+ ${scanBox()}<div id="res">${resBox()}</div><button class="pri" id="sv" style="width:100%;min-height:48px" onclick="saveIn()">입고 저장</button>`;
+ drawList();$('#sc').focus()}
+async function addSource(){const n=prompt('새 출처 이름');if(!n)return;try{await rpc('imei_option_add',{p_kind:'source',p_value:n});const o=await rpc('imei_options_list');S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};sd('is',n.trim());drawIn()}catch(e){alert(e.message)}}
+async function saveIn(){
+ const c=d('ic',''),w=d('iw','서울'),s=d('is',''),m=d('im',''),cap=d('icap',''),col=d('icol','');
+ if(!s||!c||!m||!cap||!col){alert('출처·회사·모델·용량·색상을 모두 선택하세요');return}
+ if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
+ const raw=m+' '+cap+' '+col+' kr spec';
+ const b=$('#sv');b.disabled=true;
+ try{const r=await rpc('imei_in_batch',{p_company:c,p_warehouse:w,p_source:s,p_model_raw:raw,p_imeis:S.scans,p_note:d('inote','')||null});
+  S.res=r;
+  // 저장된 것만 지우고, 제외된 것은 목록에 남겨 확인
+  const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));
+  if(r.saved)S.scans=[];lsSet('imei_scans_in',S.scans);if(!r.saved&&!(r.rejected||[]).length){}
+  drawIn()}catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
+
+function drawOut(){
+ const c=d('oc',''),w=d('ow','서울'),inv=d('oinv','');
+ $('#body').innerHTML=`<div class="card"><div class="row">
+ <div><label class="l">회사</label><select onchange="sd('oc',this.value);S.scans=[];lsSet('imei_scans_out',[]);drawOut()">${opt(S.opts.company.map(x=>x.value),c,'선택')}</select></div>
+ <div><label class="l">창고</label><select onchange="sd('ow',this.value)">${opt(['서울','부산'],w)}</select></div>
+ <div><label class="l">수출 인보이스 번호</label><input value="${esc(inv)}" onchange="sd('oinv',this.value.trim())"></div></div>
+ <div class="row" style="margin-top:10px"><div><label class="l">메모(선택)</label><input value="${esc(d('onote',''))}" onchange="sd('onote',this.value)"></div></div>
+ <div class="small mut" style="margin-top:6px">스캔할 때마다 입고 기록·회사·중복 출고를 바로 확인합니다. 회사를 바꾸면 스캔 목록이 비워집니다.</div></div>
+ ${c?scanBox():'<div class="card mut">회사를 먼저 선택하세요</div>'}<div id="res">${resBox()}</div>
+ <button class="pri" id="sv" style="width:100%;min-height:48px" onclick="saveOut()">출고 저장</button>`;
+ if(c){drawList();$('#sc').focus()}}
+async function saveOut(){
+ const c=d('oc',''),w=d('ow','서울');if(!c){alert('회사를 선택하세요');return}
+ if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
+ const b=$('#sv');b.disabled=true;
+ try{const r=await rpc('imei_out_batch',{p_company:c,p_warehouse:w,p_invoice:d('oinv','')||null,p_imeis:S.scans,p_note:d('onote','')||null});
+  S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_out',S.scans);drawOut()}
+ catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
+
+/* ---------- 재고 ---------- */
+function drawStock(){$('#body').innerHTML='<div class="card"><div id="stk" class="mut">불러오는 중…</div></div>'}
+async function loadStock(){try{S.stock=await rpc('imei_stock');const el=$('#stk');if(!el)return;
+ if(!S.stock.length){el.textContent='아직 입고된 IMEI가 없습니다';return}
+ const by={};S.stock.forEach(r=>{(by[r.company+' · '+r.warehouse]=by[r.company+' · '+r.warehouse]||[]).push(r)});
+ const tot=S.stock.reduce((a,r)=>({i:a.i+ +r.in_qty,o:a.o+ +r.out_qty,s:a.s+ +r.stock}),{i:0,o:0,s:0});
+ el.innerHTML=`<div class="bold" style="margin-bottom:8px">전체: 입고 ${tot.i} · 출고 ${tot.o} · <span style="color:var(--ok)">재고 ${tot.s}</span></div>`+
+ Object.entries(by).map(([k,rows])=>`<div class="bold" style="margin-top:14px">${esc(k)} <span class="chip g">재고 ${rows.reduce((a,r)=>a+ +r.stock,0)}</span></div><table><tr><th>모델</th><th class="n">입고</th><th class="n">출고</th><th class="n">재고</th></tr>${rows.map(r=>`<tr><td>${esc(rawName(r.model_raw))}</td><td class="n">${r.in_qty}</td><td class="n">${r.out_qty}</td><td class="n bold">${r.stock}</td></tr>`).join('')}</table>`).join('')}catch(e){const el=$('#stk');if(el)el.textContent='오류: '+(e.message||e)}}
+
+/* ---------- 내역·딩톡 ---------- */
+function drawHist(){$('#body').innerHTML=`<div class="card"><div class="row" style="align-items:center"><label style="flex:none"><input type="checkbox" id="pend" style="width:auto" onchange="loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="loadHist()">새로고침</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
+async function loadHist(){try{const p=$('#pend');S.batches=await rpc('imei_batches_list',{p_pending_only:p?p.checked:true});const el=$('#hl');if(!el)return;
+ if(!S.batches.length){el.textContent='내역이 없습니다';return}
+ el.innerHTML=`<table><tr><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':'출고'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):(b.invoice_no||'인보이스 없음'))}</div></td><td class="n">${b.qty}</td>
+ <td>${b.voided?'<span class="chip r">취소</span>':b.ding_at?'<span class="chip g">딩톡 '+fmt(b.ding_at)+'</span>':'<span class="chip w">미제출</span>'}</td><td><button class="sm" onclick="openB(${i})">열기</button></td></tr>`).join('')}</table>`}catch(e){const el=$('#hl');if(el)el.textContent='오류: '+(e.message||e)}}
+async function openB(i){const b=S.batches[i];const u=await rpc('imei_batch_units',{p_batch:b.id});S.view={b,u};
+ const chunks=[];for(let k=0;k<u.length;k+=200)chunks.push(u.slice(k,k+200));
+ const sum={};u.forEach(x=>sum[x.model_raw]=(sum[x.model_raw]||0)+1);
+ $('#hv').innerHTML=`<div class="card"><div class="bold">${esc(b.batch_no)} <span class="chip">${b.kind==='in'?'입고':'출고'} ${u.length}대</span></div>
+ <div class="small mut">${esc(b.company)} · ${esc(b.warehouse)}${b.source?' · '+esc(b.source):''}${b.invoice_no?' · 인보이스 '+esc(b.invoice_no):''}</div>
+ <table style="margin-top:8px"><tr><th>모델</th><th class="n">수량</th></tr>${Object.entries(sum).map(([k,v])=>`<tr><td>${esc(rawName(k))}</td><td class="n">${v}</td></tr>`).join('')}</table>
+ <div class="small mut" style="margin:10px 0 6px">딩톡 快速填報는 한 번에 200줄까지입니다. 아래 버튼을 순서대로 복사해 붙여넣으세요.</div>
+ <div class="row" style="align-items:center">${chunks.map((c,k)=>`<button class="sm fix" onclick="copyChunk(${k})">${k*200+1}~${k*200+c.length} 복사</button>`).join('')}<button class="sm fix" onclick="dlB()">엑셀(CSV) 저장</button></div><div id="cm" class="small" style="color:var(--ok);min-height:20px"></div>
+ <div class="row" style="margin-top:6px">${!b.voided&&!b.ding_at?`<button class="ok fix" onclick="dingMark('${b.id}')">딩톡 제출 완료로 표시</button>`:''}${b.ding_at&&!b.voided?`<button class="sm fix" onclick="dingUn('${b.id}')">제출 표시 해제</button>`:''}${!b.voided?`<button class="bad fix" onclick="voidB('${b.id}')">이 배치 취소</button>`:`<span class="small mut">취소 사유: ${esc(b.void_reason||'')}</span>`}</div></div>`;
+ $('#hv').scrollIntoView({behavior:'smooth'})}
+async function copyChunk(k){const u=S.view.u.slice(k*200,k*200+200).map(x=>x.imei).join('\n');try{await navigator.clipboard.writeText(u);$('#cm').textContent=(k*200+1)+'~'+(k*200+u.split('\n').length)+' 복사했습니다'}catch(e){prompt('복사하세요',u)}}
+function dlB(){const {b,u}=S.view;csv([['IMEI','모델','창고']].concat(u.map(x=>[x.imei,rawName(x.model_raw),x.in_warehouse])),b.batch_no+'.csv')}
+async function dingMark(id){await rpc('imei_ding_mark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
+async function dingUn(id){await rpc('imei_ding_unmark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
+async function voidB(id){const r=prompt('취소 사유를 입력하세요 (입고 취소 시 해당 IMEI가 모두 사라지고, 출고 취소 시 재고로 돌아갑니다)');if(!r)return;try{await rpc('imei_batch_void',{p_batch:id,p_reason:r});$('#hv').innerHTML='';loadHist()}catch(e){alert(e.message)}}
+
+/* ---------- 백업·조회 ---------- */
+function drawBak(){$('#body').innerHTML=`<div class="card"><div class="bold">IMEI 조회</div><div class="row" style="margin-top:8px"><input id="fq" inputmode="numeric" placeholder="IMEI 15자리" onkeydown="if(event.key==='Enter')find()"><button class="fix pri" onclick="find()">조회</button></div><div id="fr" style="margin-top:8px"></div></div>
+ <div class="card"><div class="bold">전체 백업 (CSV)</div><div class="small mut" style="margin:4px 0 10px">입고·출고 이력 전체를 엑셀로 열 수 있는 파일로 저장합니다. 주기적으로 받아 두세요.</div><button class="pri" onclick="backup()" id="bk">전체 내려받기</button> <span id="bkm" class="small mut"></span></div>`}
+async function find(){const v=$('#fq').value.trim();try{const r=await rpc('imei_find',{p_imei:v});$('#fr').innerHTML=r.length?r.map(x=>`<div class="box okb small">${esc(x.imei)} · ${esc(x.company)} · ${esc(x.warehouse)} · ${esc(x.source||'')}<br>${esc(rawName(x.model_raw))}<br>입고 ${fmt(x.in_at)} (${esc(x.in_batch_no)})<br>${x.out_at?'출고 '+fmt(x.out_at)+' ('+esc(x.out_batch_no)+(x.invoice_no?' · '+esc(x.invoice_no):'')+')':'<b>재고 있음</b>'}</div>`).join(''):'<div class="box wr small">기록이 없습니다</div>'}catch(e){$('#fr').textContent=e.message}}
+function csv(rows,name){const t='﻿'+rows.map(r=>r.map(c=>{c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':'\t'===c?c:c}).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download=name;a.click()}
+async function backup(){const b=$('#bk');b.disabled=true;const rows=[['IMEI','회사','창고','출처','모델','입고배치','입고일시','입력자','출고배치','출고일시','인보이스','입고딩톡제출','출고딩톡제출','취소']];
+ try{let off=0;for(;;){const p=await rpc('imei_units_page',{p_offset:off,p_limit:1000});p.forEach(x=>rows.push(["'"+x.imei,x.company,x.warehouse,x.source,rawName(x.model_raw),x.in_batch_no,fmt(x.in_at),x.in_by_name,x.out_batch_no,fmt(x.out_at),x.invoice_no,fmt(x.ding_in_at),fmt(x.ding_out_at),x.voided?'취소':'']));off+=p.length;$('#bkm').textContent=off+'건…';if(p.length<1000)break}
+  csv(rows,'IMEI전체_'+new Date().toISOString().slice(0,10)+'.csv');$('#bkm').textContent=(rows.length-1)+'건 저장했습니다'}catch(e){$('#bkm').textContent='오류: '+(e.message||e)}b.disabled=false}
+boot();
+</script>
+</body>
+</html>
