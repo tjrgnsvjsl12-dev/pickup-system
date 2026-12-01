@@ -920,11 +920,11 @@ const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'
 const opt=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('');
 
 async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
-function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep()}
+function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep();if(t==='led')loadLed()}
 function render(){
- const T=[['in','입고'],['out','출고'],['xfer','이관'],['stock','재고'],['rep','출고 현황'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
+ const T=[['in','입고'],['out','출고'],['xfer','이관'],['stock','재고'],['rep','출고 현황'],['led','수불'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
  root.innerHTML=`<div class="tabs">${T.map(([k,n])=>`<div class="tab${S.tab===k?' active':''}" onclick="IM.setTab('${k}')">${n}</div>`).join('')}</div><div id="body"></div>`;
- ({in:drawIn,out:drawOut,xfer:drawXfer,stock:drawStock,rep:drawRep,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
+ ({in:drawIn,out:drawOut,xfer:drawXfer,stock:drawStock,rep:drawRep,led:drawLed,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
 
 /* ---------- 입고 / 출고 공통 스캔 ---------- */
 function d(k,def){return S.draft[k]!==undefined?S.draft[k]:def}
@@ -1153,6 +1153,45 @@ function repRender(){
  <div class="im-card"><div class="bold" style="margin-bottom:6px">${M}월 요일별 합계</div><table><tr>${[1,2,3,4,5,6,0].map(k=>`<th class="n">${WD[k]}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(k=>`<td class="n">${wd[k]?nfm(wd[k]):''}</td>`).join('')}</tr></table></div>
  <div class="im-card"><div class="bold" style="margin-bottom:6px">${M}월 모델별 출고</div>${modelBlocks(mrows,cos)}</div>`}
 
+/* ---------- 수불 (월별: 기초 / 입고 / 이관 / 출고 / 기말) ---------- */
+let LED=null,REC=null,ledMonth=null;
+const curMonth=()=>kd(new Date()).slice(0,7);
+function monthEnd(m){const [Y,M]=m.split('-').map(Number);return m+'-'+String(new Date(Date.UTC(Y,M,0)).getUTCDate()).padStart(2,'0')}
+function drawLed(){if(!ledMonth)ledMonth=curMonth();$('#body').innerHTML='<div id="lg" class="im-card mut">불러오는 중…</div>'}
+function ledNav(dl){const [Y,M]=ledMonth.split('-').map(Number);const d=new Date(Date.UTC(Y,M-1+dl,1));const k=d.toISOString().slice(0,7);if(k>curMonth()||k<'2026-05')return;ledMonth=k;loadLed()}
+async function loadLed(){
+ const el=$('#lg');if(!el)return;if(!ledMonth)ledMonth=curMonth();el.textContent='불러오는 중…';
+ try{LED=await rpc('imei_ledger',{p_from:ledMonth+'-01',p_to:monthEnd(ledMonth)});
+  try{REC=await rpc('imei_receipt_compare',{p_from:ledMonth+'-01',p_to:monthEnd(ledMonth)})}catch(e){REC=null}
+  ledRender()}catch(e){el.textContent='오류: '+(e.message||e)}}
+function ledBlock(rows){
+ const n=x=>+x||0;const showX=rows.some(r=>n(r.xin_qty)||n(r.xout_qty));
+ const keys=rows.slice().sort((a,b)=>mcmp(a.model_raw,b.model_raw));const groups=[];
+ keys.forEach(r=>{const b=mkey(r.model_raw).base;let g=groups[groups.length-1];if(!g||g.base!==b){g={base:b,items:[]};groups.push(g)}g.items.push(r)});
+ const cols=r=>[n(r.opening),n(r.in_qty)].concat(showX?[n(r.xin_qty)]:[]).concat([n(r.out_qty)]).concat(showX?[n(r.xout_qty)]:[]).concat([n(r.closing)]);
+ const add=(a,b)=>a.map((x,i)=>x+b[i]);const tot=arr=>arr.reduce((a,r)=>add(a,cols(r)),cols({}));
+ const cell=(v,i,len,bold)=>`<td class="n ${bold||i===len-1?'bold':''}">${v?nfm(v):'<span class="mut">·</span>'}</td>`;
+ const head=`<tr><th>모델</th><th class="n">기초</th><th class="n">입고</th>${showX?'<th class="n">이관 들어옴</th>':''}<th class="n">출고</th>${showX?'<th class="n">이관 나감</th>':''}<th class="n">기말</th></tr>`;
+ const body=groups.map(g=>{const gt=tot(g.items);return `<tr style="background:var(--surface-2)"><td class="bold">${esc(glabel(g.base))}</td>${gt.map((v,i)=>cell(v,i,gt.length,true)).join('')}</tr>`+
+  g.items.map(r=>{const m=mkey(r.model_raw);const c=cols(r);return `<tr><td style="padding-left:18px">${esc((m.capT+' '+m.col).trim()||r.model_raw)}</td>${c.map((v,i)=>cell(v,i,c.length)).join('')}</tr>`}).join('')}).join('');
+ const T=tot(rows);
+ return `<table>${head}${body}<tr style="border-top:2px solid var(--border)"><td class="bold">합계</td>${T.map((v,i)=>cell(v,i,T.length,true)).join('')}</tr></table>`}
+function ledRender(){
+ const el=$('#lg');if(!el)return;el.className='';
+ const [Y,M]=ledMonth.split('-').map(Number);
+ const cos=[...new Set(LED.map(r=>r.company))].sort();
+ let h=`<div class="im-card"><div class="flexbetween"><button class="sm" onclick="IM.ledNav(-1)">◀</button><div class="bold" style="font-size:16px">${Y}년 ${M}월 수불</div><button class="sm" onclick="IM.ledNav(1)">▶</button></div><div class="small mut" style="margin-top:6px">기초 + 입고 + 이관 들어옴 − 출고 − 이관 나감 = 기말. 입고 기록이 없는 과거 출고는 제외한 숫자입니다.</div></div>`;
+ if(!LED.length)h+='<div class="im-card mut">이 달에는 수불 기록이 없습니다</div>';
+ cos.forEach(c=>{h+=`<div class="im-card"><div class="bold" style="margin-bottom:8px">${esc(c)}</div>${ledBlock(LED.filter(r=>r.company===c))}</div>`});
+ if(REC&&REC.length){
+  const nm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
+  const agg={};REC.forEach(r=>{const k=r.company+'|'+nm(r.model_raw);const o=(agg[k]=agg[k]||{company:r.company,model:nm(r.model_raw),a:0,b:0});o.a+= +r.received;o.b+= +r.imei_in});
+  const rows=Object.values(agg);const co2=[...new Set(rows.map(r=>r.company))].sort();
+  h+=`<div class="im-card"><div class="bold">박스 수령 ↔ IMEI 입고 (출처: 애플 배송)</div><div class="small mut" style="margin:4px 0 8px">온라인 주문에서 수령 처리한 대수와 IMEI로 입고한 대수를 비교합니다. 차이가 있으면 스캔 누락이나 입고 대기일 수 있습니다.</div>`+
+   co2.map(c=>{const rr=rows.filter(r=>r.company===c);const ta=rr.reduce((a,r)=>a+r.a,0),tb=rr.reduce((a,r)=>a+r.b,0);const diff=rr.filter(r=>r.a!==r.b).sort((x,y)=>mcmp(x.model,y.model));
+    return `<div style="margin-top:10px"><span class="bold">${esc(c)}</span> 박스 수령 ${nfm(ta)} · IMEI 입고 ${nfm(tb)} · <span class="im-chip ${ta===tb?'g':'w'}">차이 ${nfm(ta-tb)}</span></div>`+(diff.length?`<table><tr><th>모델</th><th class="n">박스 수령</th><th class="n">IMEI 입고</th><th class="n">차이</th></tr>${diff.map(r=>`<tr><td>${esc(rawName(r.model))}</td><td class="n">${nfm(r.a)}</td><td class="n">${nfm(r.b)}</td><td class="n bold">${nfm(r.a-r.b)}</td></tr>`).join('')}</table>`:'')}).join('')+'</div>'}
+ el.innerHTML=h}
+
 /* ---------- 엑셀 가져오기 (딩톡 출고 양식) ---------- */
 let IMP=null;
 function drawImp(){
@@ -1214,7 +1253,7 @@ async function impGo(){
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={S,lsSet,mount,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4460,7 +4499,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261201-163500';
+const BUILD = 'b20261201-170500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
