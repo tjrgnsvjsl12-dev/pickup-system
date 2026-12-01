@@ -1090,31 +1090,68 @@ async function backup(){const b=$('#bk');b.disabled=true;const rows=[['IMEI','�
  try{let off=0;for(;;){const p=await rpc('imei_units_page',{p_offset:off,p_limit:1000});p.forEach(x=>rows.push(["'"+x.imei,x.company,x.warehouse,x.source,rawName(x.model_raw),x.in_batch_no,fmt(x.in_at),x.in_by_name,x.out_batch_no,fmt(x.out_at),x.invoice_no,fmt(x.ding_in_at),fmt(x.ding_out_at),x.voided?'취소':'']));off+=p.length;$('#bkm').textContent=off+'건…';if(p.length<1000)break}
   csv(rows,'IMEI전체_'+new Date().toISOString().slice(0,10)+'.csv');$('#bkm').textContent=(rows.length-1)+'건 저장했습니다'}catch(e){$('#bkm').textContent='오류: '+(e.message||e)}b.disabled=false}
 
-/* ---------- 출고 현황 (날짜·요일별) ---------- */
+/* ---------- 출고 현황 (월별 · 달력 · 모델별) ---------- */
 const WD=['일','월','화','수','목','금','토'];
-const kd=dt=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(dt);return p};
-function drawRep(){
- const to=kd(new Date()),fr=kd(new Date(Date.now()-29*864e5));
- $('#body').innerHTML=`<div class="im-card"><div class="im-row"><div><label class="l">시작일</label><input type="date" id="rf" value="${d('rf',fr)}" onchange="IM.sd('rf',this.value)"></div><div><label class="l">종료일</label><input type="date" id="rt" value="${d('rt',to)}" onchange="IM.sd('rt',this.value)"></div><button class="fix pri" onclick="IM.loadRep()">조회</button></div></div><div id="rp" class="im-card mut">불러오는 중…</div>`}
+const kd=dt=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(dt);
+const MRX=/^iphone\s*(\d+|duo)\s*(e|plus|air|mini|pro\s*max|promax|pro)?/i;
+function mkey(raw){raw=String(raw||'');const m=raw.match(MRX);let ser=99,vr=0;
+ if(m){const n=m[1].toLowerCase();ser=n==='duo'?30:+n;const v=(m[2]||'').toLowerCase().replace(/\s+/g,'');vr=({'':0,e:0,mini:0,plus:1,air:2,pro:3,promax:4})[v];if(vr===undefined)vr=5}
+ const c=raw.match(/(\d+)\s*(tb|gb)/i);const cap=c?(+c[1])*(/tb/i.test(c[2])?1000:1):0;
+ const col=raw.replace(MRX,'').replace(/(\d+)\s*(tb|gb)/i,'').replace(/\b(kr|spec)\b/ig,'').replace(/\s+/g,' ').trim();
+ return {ser,vr,cap,col,capT:c?c[0].replace(/\s+/g,'').toUpperCase():'',base:raw.replace(/\s*\d+\s*(gb|tb).*$/i,'').trim()}}
+function mcmp(a,b){const x=mkey(a),y=mkey(b);return x.ser-y.ser||x.vr-y.vr||x.cap-y.cap||x.col.localeCompare(y.col)||String(a).localeCompare(String(b))}
+function glabel(base){const m=LINEUP.find(x=>x[1]===base);return m?m[0]:base.replace(/^iphone\s*/i,'iPhone ')}
+let REP=null,repMonth=null,repDay=null;
+const nfm=n=>Number(n||0).toLocaleString('ko-KR');
+function drawRep(){$('#body').innerHTML='<div id="rp" class="im-card mut">불러오는 중…</div>'}
 async function loadRep(){
- const f=$('#rf'),t=$('#rt');if(!f)return;const el=$('#rp');el.textContent='불러오는 중…';
- try{
-  const rows=[];for(let off=0;;off+=0){const r=await rpc('imei_out_daily',{p_from:f.value,p_to:t.value});r.forEach(x=>rows.push(x));break}
-  if(!rows.length){el.textContent='이 기간에 출고 기록이 없습니다';return}
-  const cos=[...new Set(rows.map(r=>r.company))].sort();
-  const day={},wd={},mod={},mo={};let tot=0;
-  rows.forEach(r=>{const q=+r.qty;tot+=q;const mk2=String(r.d).slice(0,7);(mo[mk2]=mo[mk2]||{})[r.company]=(mo[mk2][r.company]||0)+q;(day[r.d]=day[r.d]||{})[r.company]=((day[r.d]||{})[r.company]||0)+q;
-   const w=new Date(r.d+'T00:00:00+09:00').getUTCDay();const wk=(new Date(r.d+'T12:00:00Z')).getUTCDay();wd[wk]=(wd[wk]||0)+q;
-   const mk=r.model_raw;(mod[mk]=mod[mk]||{});mod[mk][r.company]=(mod[mk][r.company]||0)+q});
-  const days=Object.keys(day).sort().reverse();
-  const nd=days.length;
-  el.className='im-card';
-  el.innerHTML=`<div class="bold">기간 합계 <span class="im-chip g">${tot.toLocaleString()}대</span> <span class="small mut">출고한 날 ${nd}일 · 하루 평균 ${Math.round(tot/nd).toLocaleString()}대</span></div>
-  <div class="bold" style="margin-top:14px">요일별 합계</div><table><tr>${[1,2,3,4,5,6,0].map(k=>`<th class="n">${WD[k]}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(k=>`<td class="n">${(wd[k]||0).toLocaleString()}</td>`).join('')}</tr></table>
-  <div class="bold" style="margin-top:14px">월별</div><table><tr><th>월</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${Object.keys(mo).sort().reverse().map(k=>`<tr><td>${k}</td>${cos.map(c=>`<td class="n">${(mo[k][c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${Object.values(mo[k]).reduce((x,y)=>x+y,0).toLocaleString()}</td></tr>`).join('')}</table>
-  <div class="bold" style="margin-top:14px">날짜별</div><table><tr><th>날짜</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${days.map(k=>{const w=WD[new Date(k+'T12:00:00Z').getUTCDay()];const sm=Object.values(day[k]).reduce((a,b)=>a+b,0);return `<tr><td>${k.slice(5)} (${w})</td>${cos.map(c=>`<td class="n">${(day[k][c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${sm.toLocaleString()}</td></tr>`}).join('')}</table>
-  <div class="bold" style="margin-top:14px">모델별</div><table><tr><th>모델</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${Object.entries(mod).sort((a,b)=>Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0)).map(([k,v])=>`<tr><td>${esc(rawName(k))}</td>${cos.map(c=>`<td class="n">${(v[c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${Object.values(v).reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`).join('')}</table>`
- }catch(e){el.textContent='오류: '+(e.message||e)}}
+ const el=$('#rp');if(!el)return;
+ try{REP=await rpc('imei_out_daily',{p_from:'2026-01-01',p_to:kd(new Date())});
+  if(!REP.length){el.textContent='출고 기록이 없습니다';return}
+  const ms=[...new Set(REP.map(r=>String(r.d).slice(0,7)))].sort();
+  if(!repMonth||!ms.includes(repMonth))repMonth=ms[ms.length-1];repDay=null;repRender()}
+ catch(e){el.textContent='오류: '+(e.message||e)}}
+function repM(k){repMonth=k;repDay=null;repRender()}
+function repNav(dl){const ms=[...new Set(REP.map(r=>String(r.d).slice(0,7)))].sort();let i=ms.indexOf(repMonth)+dl;if(i<0||i>=ms.length)return;repM(ms[i])}
+function repD(k){repDay=repDay===k?null:k;repRender()}
+function modelBlocks(rows,cos){
+ // rows: {model_raw,company,qty} → 시리즈 순(17→18→Duo), 용량 순, 색상 순
+ const by={};rows.forEach(r=>{const o=(by[r.model_raw]=by[r.model_raw]||{});o[r.company]=(o[r.company]||0)+ +r.qty});
+ const keys=Object.keys(by).sort(mcmp);const groups=[];
+ keys.forEach(k=>{const b=mkey(k).base;let g=groups[groups.length-1];if(!g||g.base!==b){g={base:b,items:[]};groups.push(g)}g.items.push(k)});
+ const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+ return `<table><tr><th>모델</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>`+groups.map(g=>{
+  const gt={};g.items.forEach(k=>Object.entries(by[k]).forEach(([c,q])=>gt[c]=(gt[c]||0)+q));
+  return `<tr style="background:var(--surface-2)"><td class="bold">${esc(glabel(g.base))}</td>${cos.map(c=>`<td class="n bold">${gt[c]?nfm(gt[c]):''}</td>`).join('')}<td class="n bold">${nfm(sum(gt))}</td></tr>`+
+   g.items.map(k=>{const m=mkey(k);return `<tr><td style="padding-left:18px">${esc((m.capT+' '+m.col).trim()||k)}</td>${cos.map(c=>`<td class="n">${by[k][c]?nfm(by[k][c]):''}</td>`).join('')}<td class="n">${nfm(sum(by[k]))}</td></tr>`}).join('')}).join('')+'</table>'}
+function repRender(){
+ const el=$('#rp');if(!el)return;el.className='';
+ const cos=[...new Set(REP.map(r=>r.company))].sort();
+ const ms=[...new Set(REP.map(r=>String(r.d).slice(0,7)))].sort();
+ const mo={};REP.forEach(r=>{const k=String(r.d).slice(0,7);(mo[k]=mo[k]||{})[r.company]=((mo[k]||{})[r.company]||0)+ +r.qty});
+ const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
+ const mrows=REP.filter(r=>String(r.d).startsWith(repMonth));
+ const [Y,M]=repMonth.split('-').map(Number);
+ const dm={};mrows.forEach(r=>{const o=(dm[r.d]=dm[r.d]||{});o[r.company]=(o[r.company]||0)+ +r.qty});
+ const wd={};Object.entries(dm).forEach(([d,o])=>{const w=new Date(d+'T12:00:00Z').getUTCDay();wd[w]=(wd[w]||0)+sum(o)});
+ const mtot=sum(mo[repMonth]);const ndays=Object.keys(dm).length;
+ const first=new Date(Date.UTC(Y,M-1,1)).getUTCDay(),dim=new Date(Date.UTC(Y,M,0)).getUTCDate();
+ const maxd=Math.max(...Object.values(dm).map(sum),1);
+ let cells='';for(let i=0;i<first;i++)cells+='<div></div>';
+ for(let d=1;d<=dim;d++){const k=`${repMonth}-${String(d).padStart(2,'0')}`;const o=dm[k];const t=sum(o);const w=(first+d-1)%7;
+  const bg=t?`color-mix(in srgb,var(--accent) ${Math.round(10+40*t/maxd)}%,var(--surface))`:'var(--surface)';
+  cells+=`<div onclick="${t?`IM.repD('${k}')`:''}" style="min-height:64px;border:1px solid ${repDay===k?'var(--accent)':'var(--border)'};${repDay===k?'outline:2px solid var(--accent);':''}border-radius:8px;padding:4px 6px;background:${bg};cursor:${t?'pointer':'default'};overflow:hidden"><div class="small" style="color:${w===0?'var(--danger)':'var(--muted)'}">${d}</div>${t?`<div class="bold" style="font-variant-numeric:tabular-nums">${nfm(t)}</div><div class="small mut" style="font-size:11px;line-height:1.25">${cos.filter(c=>o[c]).map(c=>esc(c)+' '+nfm(o[c])).join('<br>')}</div>`:''}</div>`}
+ let detail='';
+ if(repDay){const rr=mrows.filter(r=>r.d===repDay);const w=WD[new Date(repDay+'T12:00:00Z').getUTCDay()];
+  detail=`<div class="im-card"><div class="bold">${repDay.slice(5).replace('-','월 ')}일 (${w}) 출고 <span class="im-chip g">${nfm(sum(dm[repDay]))}대</span> <button class="sm" style="float:right" onclick="IM.repD('${repDay}')">닫기</button></div><div style="margin-top:8px">${modelBlocks(rr,cos)}</div></div>`}
+ el.innerHTML=`<div class="im-card"><div class="bold" style="margin-bottom:8px">월별 출고</div><table><tr><th>월</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${ms.slice().reverse().map(k=>`<tr onclick="IM.repM('${k}')" style="cursor:pointer;${k===repMonth?'background:var(--surface-2)':''}"><td class="${k===repMonth?'bold':''}">${k.replace('-','년 ')}월</td>${cos.map(c=>`<td class="n">${mo[k][c]?nfm(mo[k][c]):''}</td>`).join('')}<td class="n bold">${nfm(sum(mo[k]))}</td></tr>`).join('')}</table></div>
+ <div class="im-card"><div class="flexbetween" style="margin-bottom:10px"><button class="sm" onclick="IM.repNav(-1)">◀</button><div class="bold" style="font-size:16px">${Y}년 ${M}월 <span class="im-chip g">${nfm(mtot)}대</span> <span class="small mut">출고한 날 ${ndays}일 · 하루 평균 ${nfm(Math.round(mtot/Math.max(ndays,1)))}대</span></div><button class="sm" onclick="IM.repNav(1)">▶</button></div>
+ <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:4px">${WD.map((w,i)=>`<div class="small bold" style="text-align:center;color:${i===0?'var(--danger)':'var(--muted)'}">${w}</div>`).join('')}</div>
+ <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${cells}</div>
+ <div class="small mut" style="margin-top:8px">날짜를 누르면 그날의 모델별 출고를 볼 수 있습니다.</div></div>
+ ${detail}
+ <div class="im-card"><div class="bold" style="margin-bottom:6px">${M}월 요일별 합계</div><table><tr>${[1,2,3,4,5,6,0].map(k=>`<th class="n">${WD[k]}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(k=>`<td class="n">${wd[k]?nfm(wd[k]):''}</td>`).join('')}</tr></table></div>
+ <div class="im-card"><div class="bold" style="margin-bottom:6px">${M}월 모델별 출고</div>${modelBlocks(mrows,cos)}</div>`}
 
 /* ---------- 엑셀 가져오기 (딩톡 출고 양식) ---------- */
 let IMP=null;
@@ -1177,7 +1214,7 @@ async function impGo(){
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={S,lsSet,mount,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={S,lsSet,mount,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4423,7 +4460,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261201-124500';
+const BUILD = 'b20261201-163500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
