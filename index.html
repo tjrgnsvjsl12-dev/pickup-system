@@ -907,7 +907,9 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const LINEUP=[
  ['iPhone 18 Pro Max','iphone18promax',['256GB','512GB','1TB','2TB'],['black','silver','glacier','burgundy']],
  ['iPhone 18 Pro','iphone18pro',['256GB','512GB','1TB','2TB'],['black','silver','glacier','burgundy']],
- ['iPhone Duo','iphone duo',['256GB','512GB','1TB','2TB'],['night sky','star white']]];
+ ['iPhone Duo','iphone duo',['256GB','512GB','1TB','2TB'],['night sky','star white']],
+ ['iPhone 17 Pro Max','iphone17promax',['256GB','512GB','1TB','2TB'],['silver','deep blue','cosmic orange']],
+ ['iPhone 17 Pro','iphone17pro',['256GB','512GB','1TB'],['silver','deep blue','cosmic orange']]];
 const rawName=raw=>{raw=String(raw||'');const m=LINEUP.find(x=>raw.startsWith(x[1]+' '));if(!m)return raw;const rest=raw.slice(m[1].length+1).replace(/\s*kr spec$/,'');return m[0]+' '+rest};
 let S={tab:'in',opts:{company:[],source:[]},scans:[],draft:{},res:null,log:[],stock:[],batches:[],view:null,me:null};
 function luhn(p){if(!/^\d{15}$/.test(p))return false;let s=0;for(let i=1;i<=15;i++){let d=+p[15-i];if(i%2===0){d*=2;if(d>9)d-=9}s+=d}return s%10===0}
@@ -920,9 +922,9 @@ const opt=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(v=>`<o
 async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
 function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep()}
 function render(){
- const T=[['in','입고'],['out','출고'],['stock','재고'],['rep','출고 현황'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
+ const T=[['in','입고'],['out','출고'],['xfer','이관'],['stock','재고'],['rep','출고 현황'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
  root.innerHTML=`<div class="tabs">${T.map(([k,n])=>`<div class="tab${S.tab===k?' active':''}" onclick="IM.setTab('${k}')">${n}</div>`).join('')}</div><div id="body"></div>`;
- ({in:drawIn,out:drawOut,stock:drawStock,rep:drawRep,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
+ ({in:drawIn,out:drawOut,xfer:drawXfer,stock:drawStock,rep:drawRep,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
 
 /* ---------- 입고 / 출고 공통 스캔 ---------- */
 function d(k,def){return S.draft[k]!==undefined?S.draft[k]:def}
@@ -940,7 +942,7 @@ async function tryAdd(v){
  if(!/^\d{15}$/.test(v)){bad('15자리 숫자가 아닙니다: '+v);return false}
  if(!luhn(v)){bad('검산 불일치(잘못 읽힘): '+v);return false}
  if(S.scans.includes(v)){bad('이미 스캔함: '+v);return false}
- if(S.tab==='out'){try{const r=await rpc('imei_out_check',{p_company:d('oc',''),p_imeis:[v]});if(r[0]&&!r[0].ok){bad(r[0].reason+': '+v);return false}}catch(e){bad('확인 실패: '+(e.message||e));return false}}
+ if(S.tab==='out'||S.tab==='xfer'){try{const r=await rpc('imei_out_check',{p_company:S.tab==='out'?d('oc',''):d('xf',''),p_imeis:[v]});if(r[0]&&!r[0].ok&&!(S.tab==='out'&&d('oam',false)&&r[0].reason==='입고 기록이 없습니다')){bad(r[0].reason+': '+v);return false}}catch(e){bad('확인 실패: '+(e.message||e));return false}}
  S.scans.push(v);lsSet('imei_scans_'+S.tab,S.scans);beep(true);note('✔ '+v,'g');drawList();return true}
 function bad(t){beep(false);note('✖ '+t,'r');const i=$('#sc');if(i){i.classList.add('flash');setTimeout(()=>i.classList.remove('flash'),500)}}
 let busy=false;
@@ -955,8 +957,8 @@ async function bulkAdd(){
   if(seen.has(v)){bad.push([v,'중복']);continue}
   seen.add(v);good.push(v)}
  let ok=good;
- if(S.tab==='out'&&good.length){
-  try{ok=[];for(let k=0;k<good.length;k+=500){const r=await rpc('imei_out_check',{p_company:d('oc',''),p_imeis:good.slice(k,k+500)});r.forEach(x=>{if(x.ok)ok.push(x.imei);else bad.push([x.imei,x.reason])})}}
+ if((S.tab==='out'||S.tab==='xfer')&&good.length){
+  try{ok=[];for(let k=0;k<good.length;k+=500){const r=await rpc('imei_out_check',{p_company:S.tab==='out'?d('oc',''):d('xf',''),p_imeis:good.slice(k,k+500)});r.forEach(x=>{if(x.ok||(S.tab==='out'&&d('oam',false)&&x.reason==='입고 기록이 없습니다'))ok.push(x.imei);else bad.push([x.imei,x.reason])})}}
   catch(e){$('#bmsg').textContent='확인 실패: '+(e.message||e);return}}
  ok.forEach(v=>S.scans.push(v));lsSet('imei_scans_'+S.tab,S.scans);ta.value='';drawList();
  const m=$('#bmsg');m.style.color=bad.length?'var(--bad)':'var(--ok)';m.textContent=`추가 ${ok.length}건 · 제외 ${bad.length}건`;
@@ -965,7 +967,7 @@ async function bulkAdd(){
 function undoLast(){S.scans.pop();lsSet('imei_scans_'+S.tab,S.scans);drawList()}
 function clearScans(){if(!S.scans.length)return;if(!confirm(S.scans.length+'건을 모두 지울까요?'))return;S.scans=[];lsSet('imei_scans_'+S.tab,[]);drawList()}
 function resBox(){const r=S.res;if(!r)return '';
- let h=`<div class="box ${r.saved?'okb':'wr'}"><b>${r.saved}대 ${S.tab==='in'?'입고':'출고'} 저장</b>${r.batch_no?' · '+esc(r.batch_no):''}</div>`;
+ let h=`<div class="box ${r.saved?'okb':'wr'}"><b>${r.saved}대 ${S.tab==='in'?'입고':S.tab==='xfer'?'이관':'출고'} 저장</b>${r.batch_no?' · '+esc(r.batch_no):''}</div>`;
  if(r.summary&&r.summary.length)h+=`<div class="small">${r.summary.map(s=>esc(rawName(s.model_raw))+' × '+s.qty).join('<br>')}</div>`;
  if(r.notes&&r.notes.length)h+=`<div class="box wr small">${r.notes.map(n=>esc(n.imei+' '+n.note)).join('<br>')}</div>`;
  if(r.rejected&&r.rejected.length)h+=`<div class="box err small"><b>제외 ${r.rejected.length}건</b><br>${r.rejected.map(n=>esc(n.imei+' — '+n.reason)).join('<br>')}</div>`;
@@ -1008,6 +1010,12 @@ function drawOut(){
  <div><label class="l">창고</label><select onchange="IM.sd('ow',this.value)">${opt(['서울','부산'],w)}</select></div>
  <div><label class="l">수출 인보이스 번호</label><input value="${esc(inv)}" onchange="IM.sd('oinv',this.value.trim())"></div></div>
  <div class="im-row" style="margin-top:10px"><div><label class="l">메모(선택)</label><input value="${esc(d('onote',''))}" onchange="IM.sd('onote',this.value)"></div></div>
+ <div style="margin-top:10px"><label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--fg);font-weight:600"><input type="checkbox" style="width:auto" ${d('oam',false)?'checked':''} onchange="IM.sd('oam',this.checked);IM.drawOut()"> 입고 기록이 없어도 출고하기 (재고를 남기지 않던 이월분 등)</label></div>
+ ${d('oam',false)?`<div class="im-row" style="margin-top:8px">
+ <div><label class="l">모델 (입고 기록이 없는 IMEI에 적용)</label><select onchange="IM.sd('omm',this.value);IM.sd('omc','');IM.sd('omcol','');IM.drawOut()"><option value="">선택</option>${LINEUP.map(x=>`<option value="${x[1]}" ${x[1]===d('omm','')?'selected':''}>${x[0]}</option>`).join('')}</select></div>
+ <div><label class="l">용량</label><select onchange="IM.sd('omc',this.value)">${opt((LINEUP.find(x=>x[1]===d('omm',''))||[0,0,[]])[2],d('omc',''),'선택')}</select></div>
+ <div><label class="l">색상</label><select onchange="IM.sd('omcol',this.value)">${opt((LINEUP.find(x=>x[1]===d('omm',''))||[0,0,[],[]])[3],d('omcol',''),'선택')}</select></div></div>
+ <div class="small mut" style="margin-top:6px">모델이 여러 개면 모델별로 나눠서 저장해 주세요. 입고가 자동으로 같이 기록됩니다.</div>`:''}
  <div class="small mut" style="margin-top:6px">스캔할 때마다 입고 기록·회사·중복 출고를 바로 확인합니다. 회사를 바꾸면 스캔 목록이 비워집니다.</div></div>
  ${c?scanBox():'<div class="im-card mut">회사를 먼저 선택하세요</div>'}<div id="res">${resBox()}</div>
  <button class="pri" id="sv" style="width:100%;min-height:48px" onclick="IM.saveOut()">출고 저장</button>`;
@@ -1016,8 +1024,30 @@ async function saveOut(){
  const c=d('oc',''),w=d('ow','서울');if(!c){alert('회사를 선택하세요');return}
  if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
  const b=$('#sv');b.disabled=true;
- try{const r=await rpc('imei_out_batch',{p_company:c,p_warehouse:w,p_invoice:d('oinv','')||null,p_imeis:S.scans,p_note:d('onote','')||null});
+ try{const am=!!d('oam',false);if(am&&(!d('omm','')||!d('omc','')||!d('omcol',''))){alert('입고 기록 없이 출고하려면 모델·용량·색상을 선택하세요');b.disabled=false;return}
+  const r=await rpc('imei_out_batch',{p_company:c,p_warehouse:w,p_invoice:d('oinv','')||null,p_imeis:S.scans,p_note:d('onote','')||null,p_allow_missing:am,p_model_raw:am?(d('omm','')+' '+d('omc','')+' '+d('omcol','')+' kr spec'):null});
   S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_out',S.scans);drawOut()}
+ catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
+
+/* ---------- 이관 (회사 간 이동) ---------- */
+function drawXfer(){
+ const f=d('xf',''),t=d('xt',''),w=d('xw','서울');const cs=S.opts.company.map(x=>x.value);
+ $('#body').innerHTML=`<div class="im-card"><div class="bold" style="margin-bottom:8px">회사 간 이관 (예: CH 재고를 부강으로)</div><div class="im-row">
+ <div><label class="l">보내는 회사</label><select onchange="IM.sd('xf',this.value);IM.S.scans=[];IM.lsSet('imei_scans_xfer',[]);IM.drawXfer()">${opt(cs,f,'선택')}</select></div>
+ <div><label class="l">받는 회사</label><select onchange="IM.sd('xt',this.value)">${opt(cs,t,'선택')}</select></div>
+ <div><label class="l">창고</label><select onchange="IM.sd('xw',this.value)">${opt(['서울','부산'],w)}</select></div></div>
+ <div class="im-row" style="margin-top:10px"><div><label class="l">메모(선택)</label><input value="${esc(d('xnote',''))}" onchange="IM.sd('xnote',this.value)"></div></div>
+ <div class="small mut" style="margin-top:6px">이관은 입고·출고가 아니라 회사만 바뀌는 이동입니다. 보내는 회사 재고에 있는 IMEI만 받습니다.</div></div>
+ ${f?scanBox():'<div class="im-card mut">보내는 회사를 먼저 선택하세요</div>'}<div id="res">${resBox()}</div>
+ <button class="pri" id="sv" style="width:100%;min-height:48px" onclick="IM.saveXfer()">이관 저장</button>`;
+ if(f){drawList();$('#sc').focus()}}
+async function saveXfer(){
+ const f=d('xf',''),t=d('xt',''),w=d('xw','서울');if(!f||!t){alert('보내는 회사와 받는 회사를 선택하세요');return}
+ if(f===t){alert('보내는 회사와 받는 회사가 같습니다');return}
+ if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
+ const b=$('#sv');b.disabled=true;
+ try{const r=await rpc('imei_transfer_batch',{p_from:f,p_to:t,p_warehouse:w,p_imeis:S.scans,p_note:d('xnote','')||null});
+  S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_xfer',S.scans);drawXfer()}
  catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
 
 /* ---------- 재고 ---------- */
@@ -1033,12 +1063,12 @@ async function loadStock(){try{S.stock=await rpc('imei_stock');const el=$('#stk'
 function drawHist(){$('#body').innerHTML=`<div class="im-card"><div class="im-row" style="align-items:center"><label style="flex:none"><input type="checkbox" id="pend" style="width:auto" onchange="IM.loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="IM.loadHist()">새로고침</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
 async function loadHist(){try{const p=$('#pend');S.batches=await rpc('imei_batches_list',{p_pending_only:p?p.checked:true});const el=$('#hl');if(!el)return;
  if(!S.batches.length){el.textContent='내역이 없습니다';return}
- el.innerHTML=`<table><tr><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':'출고'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):(b.invoice_no||'인보이스 없음'))}</div></td><td class="n">${b.qty}</td>
+ el.innerHTML=`<table><tr><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':b.kind==='out'?'출고':'이관'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):b.kind==='out'?(b.invoice_no||'인보이스 없음'):(b.note||''))}</div></td><td class="n">${b.qty}</td>
  <td>${b.voided?'<span class="im-chip r">취소</span>':b.ding_at?'<span class="im-chip g">딩톡 '+fmt(b.ding_at)+'</span>':'<span class="im-chip w">미제출</span>'}</td><td><button class="sm" onclick="IM.openB(${i})">열기</button></td></tr>`).join('')}</table>`}catch(e){const el=$('#hl');if(el)el.textContent='오류: '+(e.message||e)}}
 async function openB(i){const b=S.batches[i];const u=await rpc('imei_batch_units',{p_batch:b.id});S.view={b,u};
  const chunks=[];for(let k=0;k<u.length;k+=200)chunks.push(u.slice(k,k+200));
  const sum={};u.forEach(x=>sum[x.model_raw]=(sum[x.model_raw]||0)+1);
- $('#hv').innerHTML=`<div class="im-card"><div class="bold">${esc(b.batch_no)} <span class="im-chip">${b.kind==='in'?'입고':'출고'} ${u.length}대</span></div>
+ $('#hv').innerHTML=`<div class="im-card"><div class="bold">${esc(b.batch_no)} <span class="im-chip">${b.kind==='in'?'입고':b.kind==='out'?'출고':'이관'} ${u.length}대</span></div>
  <div class="small mut">${esc(b.company)} · ${esc(b.warehouse)}${b.source?' · '+esc(b.source):''}${b.invoice_no?' · 인보이스 '+esc(b.invoice_no):''}</div>
  <table style="margin-top:8px"><tr><th>모델</th><th class="n">수량</th></tr>${Object.entries(sum).map(([k,v])=>`<tr><td>${esc(rawName(k))}</td><td class="n">${v}</td></tr>`).join('')}</table>
  <div class="small mut" style="margin:10px 0 6px">딩톡 快速填報는 한 번에 200줄까지입니다. 아래 버튼을 순서대로 복사해 붙여넣으세요.</div>
@@ -1134,7 +1164,7 @@ async function impGo(){
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={S,lsSet,mount,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={S,lsSet,mount,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4380,7 +4410,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261201-111500';
+const BUILD = 'b20261201-114500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
