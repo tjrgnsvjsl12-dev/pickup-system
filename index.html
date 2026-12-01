@@ -1072,8 +1072,8 @@ async function loadRep(){
   const rows=[];for(let off=0;;off+=0){const r=await rpc('imei_out_daily',{p_from:f.value,p_to:t.value});r.forEach(x=>rows.push(x));break}
   if(!rows.length){el.textContent='이 기간에 출고 기록이 없습니다';return}
   const cos=[...new Set(rows.map(r=>r.company))].sort();
-  const day={},wd={},mod={};let tot=0;
-  rows.forEach(r=>{const q=+r.qty;tot+=q;(day[r.d]=day[r.d]||{})[r.company]=((day[r.d]||{})[r.company]||0)+q;
+  const day={},wd={},mod={},mo={};let tot=0;
+  rows.forEach(r=>{const q=+r.qty;tot+=q;const mk2=String(r.d).slice(0,7);(mo[mk2]=mo[mk2]||{})[r.company]=(mo[mk2][r.company]||0)+q;(day[r.d]=day[r.d]||{})[r.company]=((day[r.d]||{})[r.company]||0)+q;
    const w=new Date(r.d+'T00:00:00+09:00').getUTCDay();const wk=(new Date(r.d+'T12:00:00Z')).getUTCDay();wd[wk]=(wd[wk]||0)+q;
    const mk=r.model_raw;(mod[mk]=mod[mk]||{});mod[mk][r.company]=(mod[mk][r.company]||0)+q});
   const days=Object.keys(day).sort().reverse();
@@ -1081,6 +1081,7 @@ async function loadRep(){
   el.className='im-card';
   el.innerHTML=`<div class="bold">기간 합계 <span class="im-chip g">${tot.toLocaleString()}대</span> <span class="small mut">출고한 날 ${nd}일 · 하루 평균 ${Math.round(tot/nd).toLocaleString()}대</span></div>
   <div class="bold" style="margin-top:14px">요일별 합계</div><table><tr>${[1,2,3,4,5,6,0].map(k=>`<th class="n">${WD[k]}</th>`).join('')}</tr><tr>${[1,2,3,4,5,6,0].map(k=>`<td class="n">${(wd[k]||0).toLocaleString()}</td>`).join('')}</tr></table>
+  <div class="bold" style="margin-top:14px">월별</div><table><tr><th>월</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${Object.keys(mo).sort().reverse().map(k=>`<tr><td>${k}</td>${cos.map(c=>`<td class="n">${(mo[k][c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${Object.values(mo[k]).reduce((x,y)=>x+y,0).toLocaleString()}</td></tr>`).join('')}</table>
   <div class="bold" style="margin-top:14px">날짜별</div><table><tr><th>날짜</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${days.map(k=>{const w=WD[new Date(k+'T12:00:00Z').getUTCDay()];const sm=Object.values(day[k]).reduce((a,b)=>a+b,0);return `<tr><td>${k.slice(5)} (${w})</td>${cos.map(c=>`<td class="n">${(day[k][c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${sm.toLocaleString()}</td></tr>`}).join('')}</table>
   <div class="bold" style="margin-top:14px">모델별</div><table><tr><th>모델</th>${cos.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">합계</th></tr>${Object.entries(mod).sort((a,b)=>Object.values(b[1]).reduce((x,y)=>x+y,0)-Object.values(a[1]).reduce((x,y)=>x+y,0)).map(([k,v])=>`<tr><td>${esc(rawName(k))}</td>${cos.map(c=>`<td class="n">${(v[c]||0).toLocaleString()}</td>`).join('')}<td class="n bold">${Object.values(v).reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`).join('')}</table>`
  }catch(e){el.textContent='오류: '+(e.message||e)}}
@@ -4379,7 +4380,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261130-182000';
+const BUILD = 'b20261201-111500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
