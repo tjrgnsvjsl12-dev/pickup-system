@@ -1126,20 +1126,26 @@ async function impPick(inp){
  try{
   const X=await loadSheetJS();const wb=X.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
   const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false,defval:null});
-  const title=String(rows[0]&&rows[0][0]||'');
-  const isIn=/입고|入库/.test(title)&&!/출고|出库/.test(title);
-  if(!isIn&&!/출고|出库/.test(title)){el.innerHTML='<div class="box wr">입고·출고 양식이 아닌 것 같습니다 (첫 칸: '+esc(title)+')</div>';return}
+  const h0=(rows[0]||[]).map(x=>String(x==null?'':x)),h1=(rows[1]||[]).map(x=>String(x==null?'':x));
+  const hj=h0.join(' ')+' '+wb.SheetNames[0];
+  const isIn=/入库|입고/.test(hj)&&!/出库批次|출고 배치/.test(hj);
+  if(!isIn&&!/出库|출고/.test(hj)){el.innerHTML='<div class="box wr">입고·출고 양식이 아닌 것 같습니다 (첫 줄: '+esc(h0.slice(0,4).join(' | '))+')</div>';return}
+  const fi=(arr,re)=>arr.findIndex(x=>re.test(x));
+  const cBatch=fi(h0,/배치번호|批次/),cCo=fi(h0,/운영사|运营公司/),cWh=fi(h0,/창고|仓库/),cStore=fi(h0,/가게|门店/),cInv=fi(h0,/인보이스|invoice/i),cBy=fi(h0,/입력원|录入员|提交人/);
+  let cDate=fi(h0,/日期文本/);if(cDate<0)cDate=fi(h0,/날짜|日期/);
+  const cImei=fi(h1,/^IMEI$/i),cModel=fi(h1,/모델|型号/);
+  if([cBatch,cCo,cWh,cDate,cImei].some(x=>x<0)){el.innerHTML='<div class="box err">양식의 열을 찾지 못했습니다. 딩톡에서 내려받은 그대로의 파일인지 확인해 주세요.</div>';return}
   const cmap={};S.opts.company.forEach(c=>{if(c.extra)cmap[c.extra.replace(/\s+/g,'').toLowerCase()]=c.value;cmap[c.value.toLowerCase()]=c.value});
   const batches=[];let cur=null;const rec=[],exc=[];const unmapped=new Set();
   const srcOf=t=>{t=String(t||'');if(/apple/i.test(t))return '애플 배송';if(/himart/i.test(t))return '하이마트';const m=t.match(/[가-힣]+/);return m?m[0]:(t.trim()||'기타')};
-  const dstr=v=>{if(v instanceof Date){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(v);return p}const x=String(v||'').trim();return /^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(0,10):(/^\d{8}$/.test(x)?x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8):null)};
+  const dstr=v=>{if(typeof v==='number'&&v>20000&&v<80000){return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10)}if(v instanceof Date){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(v);return p}const x=String(v||'').trim();return /^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(0,10):(/^\d{8}$/.test(x)?x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8):null)};
   for(let i=2;i<rows.length;i++){const r=rows[i];
-   if(isIn?r[4]:r[2]){
-    const co=cmap[String(r[1+(isIn?0:2)]||'').replace(/\s+/g,'').toLowerCase()];if(!co)unmapped.add(String(r[1+(isIn?0:2)]));
-    const wh=/seoul/i.test(isIn?r[5]:r[4])?'서울':/busan/i.test(isIn?r[5]:r[4])?'부산':null;
-    const dd=isIn?dstr(r[0]):dstr(r[1]);
-    cur={no:String(isIn?r[4]:r[2]),company:co,warehouse:wh,invoice:isIn?'':(r[5]?String(r[5]):''),source:isIn?srcOf(r[2]):null,at:dd?dd+'T12:00:00+09:00':null,by:isIn?(r[3]?String(r[3]):''):(r[20]?String(r[20]):''),imeis:[]};batches.push(cur)}
-   const iv=isIn?r[9]:r[6],mv=isIn?(r[8]||r[6]):r[7];
+   if(r[cBatch]){
+    const co=cmap[String(r[cCo]||'').replace(/\s+/g,'').toLowerCase()];if(!co)unmapped.add(String(r[cCo]));
+    const wh=/seoul/i.test(r[cWh])?'서울':/busan/i.test(r[cWh])?'부산':null;
+    const dd=dstr(r[cDate]);
+    cur={no:String(r[cBatch]),company:co,warehouse:wh,invoice:(!isIn&&cInv>=0&&r[cInv])?String(r[cInv]):'',source:isIn?srcOf(cStore>=0?r[cStore]:''):null,at:dd?dd+'T12:00:00+09:00':null,by:(cBy>=0&&r[cBy])?String(r[cBy]):'',imeis:[]};batches.push(cur)}
+   const iv=r[cImei],mv=cModel>=0?r[cModel]:'';
    if(!cur||iv==null||String(iv).trim()==='')continue;
    const raw=String(iv).trim();let v=null,how='';
    if(/^\d{15}$/.test(raw)){if(luhn(raw))v=raw;else exc.push([raw,cur.no,'검산 불일치'])}
@@ -4417,7 +4423,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261201-123000';
+const BUILD = 'b20261201-124500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
