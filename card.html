@@ -305,7 +305,21 @@ async function unlink(id){try{await api('card_stmt_link',{p_stmt:id,p_entry:null
 async function fillRow(el){
  const it=el.closest('.item');const id=it.dataset.id;
  const p=it.querySelector('.sp').value.trim(),m=it.querySelector('.sm2').value.trim();
- try{await api('card_stmt_fill',{p_id:id,p_purpose:p,p_memo:m});toast('저장했습니다');if(S.tab==='acct'&&S.detail){await loadAcct();await reloadDetail()}else{await loadMy();await loadPrev()}render()}catch(e){toast(e.message||'저장 실패',true)}}
+ const inAcct=S.tab==='acct'&&S.detail;
+ const list=inAcct?S.detail.stmt:((S.my&&S.my.stmt)||[]);const row=list.find(x=>x.id===id);
+ try{await api('card_stmt_fill',{p_id:id,p_purpose:p,p_memo:m});
+  if(!row){await loadMy();render();return}
+  /* 화면을 다시 그리지 않고 이 줄과 건수만 바꾼다 (다른 칸 클릭이 끊기지 않게) */
+  row.purpose=p;row.memo=m;
+  if(row.match==='none'&&(p||m))row.match='manual';else if(row.match==='manual'&&!row.entry_id&&!p&&!m)row.match='none';
+  const need1=row.match!=='cancel'&&!resolved(row),[lb,cl]=MATCH[row.match]||MATCH.none;
+  it.classList.toggle('need',need1);
+  const ch=it.querySelector('.top .chip:last-child');if(ch){ch.className='chip '+cl;ch.textContent=lb}
+  const card=it.closest('.card'),hc=card&&card.querySelector('.ct .chip');
+  if(hc&&/작성 필요|모두 작성됨|待填写|已全部填写/.test(hc.textContent)){const need=list.filter(x=>x.match!=='cancel'&&!resolved(x)).length;hc.className='chip '+(need?'c-warn':'c-ok');hc.textContent=need?'작성 필요 '+need+'건':'모두 작성됨'}
+  applyLang();toast('저장했습니다');
+  loadPrev().catch(()=>{});if(inAcct)loadAcct().then(()=>reloadDetail()).catch(()=>{})}
+ catch(e){toast(e.message||'저장 실패',true)}}
 async function linkRow(el){
  const id=el.closest('.item').dataset.id;if(!el.value)return;
  try{await api('card_stmt_link',{p_stmt:id,p_entry:el.value});toast('연결했습니다');await refresh()}catch(e){toast(e.message,true);el.value=''}}
