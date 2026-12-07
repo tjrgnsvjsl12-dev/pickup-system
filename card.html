@@ -136,11 +136,14 @@ async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await l
 
 /* ===== 내 기록 ===== */
 function resolved(s){return (s.purpose||s.epurpose||'').trim()}
+function dl(my){const p=String(my.deadline||'').split('-');return p.length===3?(+p[1]+'월 '+ +p[2]+'일'):''}
 function renderMy(){
- const my=S.my||{entries:[],stmt:[],loaded:false};
+ const my=S.my||{entries:[],stmt:[],loaded:false};const lk=!!my.locked;
  const ed=S.editId?my.entries.find(e=>e.id===S.editId):null;
  let h='';
  if(S.prev&&S.prev.need>0&&S.prev.month!==S.month)h+=`<div class="box warn">${+S.prev.month.slice(5)}월 카드 내역 중 <b>${S.prev.need}건</b>의 용도가 비어 있습니다. <button class="sm" onclick="gotoMonth('${S.prev.month}')">${+S.prev.month.slice(5)}월 보기</button></div>`;
+ if(lk)h+=`<div class="box warn"><b>${+S.month.slice(5)}월은 마감되었습니다.</b> 이 달 기록은 수정·삭제할 수 없습니다. 고칠 내용이 있으면 경리에게 요청해 주세요.</div>`;
+ else if(my.deadline)h+=`<div class="small mut" style="margin-bottom:8px">${+S.month.slice(5)}월 기록은 <b>${dl(my)}</b>까지 수정할 수 있고, 그 다음 날부터 잠깁니다.</div>`;
  h+=`<div class="card"><div class="ct">${ed?'기록 수정':'결제한 날 바로 한 줄 남기기'}</div>
  <div class="row"><div><label class="l">날짜</label><input id="f_d" type="date" value="${esc(ed?ed.d:today())}"></div>
  <div><label class="l">금액(원)</label><input id="f_a" inputmode="numeric" placeholder="예: 35000" value="${ed?esc(ed.amount):''}"></div></div>
@@ -158,11 +161,11 @@ function renderMy(){
    const need1=s.match!=='cancel'&&!p;
    h+=`<div class="item${need1?' need':''}${s.match==='cancel'?' dim':''}" data-id="${s.id}"><div class="top"><span class="bold">${md(s.d)}</span><span class="gr">${esc(s.merchant||'-')}</span><span class="bold">${won(s.amount)}원</span><span class="chip ${cl}">${lb}</span></div>`;
    if(s.match!=='cancel'){
-    h+=`<div class="in"><input class="sp" list="pl" placeholder="사용 목적" value="${esc(p)}"><input class="sm2" placeholder="비고" value="${esc(m)}"></div>`;
-    if(s.match==='none'&&orphan.length){
+    h+=`<div class="in"><input class="sp" list="pl" placeholder="사용 목적" value="${esc(p)}"${lk?' disabled':''}><input class="sm2" placeholder="비고" value="${esc(m)}"${lk?' disabled':''}></div>`;
+    if(!lk&&s.match==='none'&&orphan.length){
      const opts=[...orphan].sort((a,b)=>(b.amount===s.amount)-(a.amount===s.amount));
      h+=`<div class="in"><select class="lk"><option value="">내 기록과 연결…</option>${opts.map(e=>`<option value="${e.id}">${md(e.d)} · ${won(e.amount)}원 · ${esc(e.purpose||'(용도 없음)')}</option>`).join('')}</select></div>`}
-    if(s.entry_id&&s.match==='manual')h+=`<div style="margin-top:6px"><button class="sm ghost" onclick="unlink('${s.id}')">연결 해제</button></div>`}
+    if(!lk&&s.entry_id&&s.match==='manual')h+=`<div style="margin-top:6px"><button class="sm ghost" onclick="unlink('${s.id}')">연결 해제</button></div>`}
    h+='</div>'}
   h+=`<div style="margin-top:10px"><button onclick="exportMine()">내 내역 엑셀로 받기</button></div></div>`}
  else h+=`<div class="box warn" style="background:#f4f5f7;border-color:var(--line);color:var(--mut)">아직 ${+S.month.slice(5)}월 카드사 내역이 올라오지 않았습니다. 경리가 올리면 아래 기록이 자동으로 짝지어집니다.</div>`;
@@ -170,7 +173,7 @@ function renderMy(){
  if(!my.entries.length)h+='<div class="mut small">아직 기록이 없습니다.</div>';
  for(const e of my.entries){
   h+=`<div class="item"><div class="top"><span class="bold">${md(e.d)}</span><span class="bold">${won(e.amount)}원</span><span class="gr">${esc(e.purpose)}${e.memo?` <span class="mut small">· ${esc(e.memo)}</span>`:''}</span>${my.loaded?`<span class="chip ${e.linked?'c-ok':'c-gray'}">${e.linked?'카드 내역과 일치':'카드 내역 없음'}</span>`:''}
-  <button class="sm" onclick="editEntry('${e.id}')">수정</button><button class="sm bad" onclick="delEntry('${e.id}')">삭제</button></div></div>`}
+  ${lk?'':`<button class="sm" onclick="editEntry('${e.id}')">수정</button><button class="sm bad" onclick="delEntry('${e.id}')">삭제</button>`}</div></div>`}
  if(my.loaded&&orphan.length)h+=`<div class="small mut" style="margin-top:6px">‘카드 내역 없음’은 현금·개인카드이거나 금액·날짜가 다르게 적힌 기록입니다. 위 대조 목록에서 직접 연결할 수 있습니다.</div>`;
  h+='</div>';
  return h}
@@ -216,7 +219,10 @@ function renderAcct(){
   h+=`<div class="card"><div class="ct">카드 구분값이 어느 직원 것인지 정해 주세요</div><div class="small mut" style="margin-bottom:8px">한 번만 정해 두면 다음 달부터는 자동으로 연결됩니다.</div>`;
   for(const u of S.unm)h+=`<div class="row" style="margin-bottom:6px"><div><b>${esc(u.key||'(비어 있음)')}</b> <span class="mut small">${u.n}건 · ${esc(u.sample||'')}</span></div><div><select id="um_${esc(u.key)}"><option value="">직원 선택</option>${S.roster.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><button class="fix pri sm" data-k="${esc(u.key)}" onclick="setOwner(this)">지정</button></div>`;
   h+='</div>'}
- h+=`<div class="card"><div class="ct">2. 작성 현황 · ${+S.month.slice(5)}월</div>`;
+ const my=S.my||{},stt=my.state||'auto';
+ const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':my.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(my)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(my)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
+ h+=`<div class="card"><div class="ct">2. ${+S.month.slice(5)}월 마감</div><div style="margin-bottom:10px">${stTxt}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${stt!=='locked'?'<button class="bad" onclick="setMonthState(\'locked\')">지금 마감</button>':''}${(stt==='locked'||(stt==='auto'&&my.locked))?'<button onclick="setMonthState(\'open\')">다시 열기</button>':''}${stt!=='auto'?'<button onclick="setMonthState(\'auto\')">자동 규칙으로 되돌리기</button>':''}</div></div>`;
+ h+=`<div class="card"><div class="ct">3. 작성 현황 · ${+S.month.slice(5)}월</div>`;
  if(!ov.length)h+='<div class="mut small">올라온 카드사 내역이 없습니다.</div>';
  else{h+=`<table><tr><th>직원</th><th>작성</th><th></th></tr>`;
   for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
@@ -264,6 +270,9 @@ async function uploadStmt(){
  try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true});
   S.sheet=null;toast(`${res.rows}건을 올렸습니다`+(res.unmapped.length?` · 직원 지정이 필요한 카드 ${res.unmapped.length}개`:''));
   await loadAcct();render()}catch(e){toast(e.message||'올리기 실패',true)}}
+async function setMonthState(st){
+ if(st==='locked'&&!confirm(`${+S.month.slice(5)}월을 지금 마감할까요? 직원은 이 달 기록을 수정·삭제할 수 없게 됩니다.`))return;
+ try{await api('card_month_set',{p_month:S.month,p_state:st});toast(st==='locked'?'마감했습니다':st==='open'?'다시 열었습니다':'자동 규칙으로 되돌렸습니다');await refresh()}catch(e){toast(e.message,true)}}
 async function setOwner(btn){const k=btn.dataset.k;const sel=document.getElementById('um_'+k);if(!sel||!sel.value){toast('직원을 선택해 주세요',true);return}
  try{await api('card_owner_set',{p_key:k,p_uid:sel.value});toast('지정했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
 async function addOwner(){const k=$('#nk').value.trim(),u=$('#nu').value;if(!k||!u){toast('구분값과 직원을 입력해 주세요',true);return}
