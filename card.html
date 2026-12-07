@@ -46,6 +46,7 @@ label.l{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:0
 .warn{background:var(--warn-s);border:1px solid #fed7aa;color:var(--warn)}.err{background:var(--bad-s);border:1px solid #fecdca;color:var(--bad)}.okbox{background:var(--ok-s);border:1px solid #abefc6;color:var(--ok)}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef0f3;font-size:14px}th{font-size:12px;color:var(--mut);font-weight:600}
 .bar{height:8px;background:#eef0f3;border-radius:6px;overflow:hidden;min-width:70px}.bar i{display:block;height:100%;background:var(--ok)}
+body .zhonly{display:none}body.zh .zhonly{display:block}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#101828;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;display:none;z-index:30;max-width:90vw}
 #toast.err{background:var(--bad)}
 </style>
@@ -56,6 +57,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
 <header id="hd" style="display:none">
  <div class="brand">법인카드 기록<span id="who"></span></div>
  <div style="width:150px"><input type="month" id="mon"></div>
+ <button class="ghost sm" id="lgbtn" onclick="toggleLang()">中文</button>
  <button class="ghost sm" onclick="doLogout()">로그아웃</button>
 </header>
 <main id="main"></main>
@@ -70,7 +72,94 @@ const won=n=>Number(n).toLocaleString('ko-KR');
 const PRESETS=['식대','주유','주차','통행료','접대','교통','소모품','기타'];
 const MATCH={exact:['자동 일치','c-ok'],near:['자동 일치(날짜 다름)','c-ok'],manual:['직접 작성','c-pri'],none:['작성 필요','c-warn'],cancel:['취소','c-gray']};
 const COMPANIES=['CH','성신','에잇싱크','부강'];
-const S={detail:null,co:'',mi:null,me:null,month:'',tab:'my',my:null,prev:null,ov:null,unm:[],roster:[],editId:null,sheet:null,fileName:'',hdr:0,cols:{d:-1,a:-1,m:-1,k:-1}};
+const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}catch(e){}return /^zh/i.test(navigator.language||'')?'zh':'ko'})(),detail:null,co:'',mi:null,me:null,month:'',tab:'my',my:null,prev:null,ov:null,unm:[],roster:[],editId:null,sheet:null,fileName:'',hdr:0,cols:{d:-1,a:-1,m:-1,k:-1}};
+
+/* ===== 중국어 모드 ===== */
+const ZH={
+'법인카드 기록':'公司信用卡记录','로그인':'登录','로그아웃':'退出登录','로그인에 실패했습니다':'登录失败',
+'픽업매니저·오더 프로그램과 같은 계정으로 로그인합니다':'使用与取货管理、订单程序相同的账号登录',
+'이 계정은 사용할 수 없습니다':'此账号无法使用','다른 계정으로 로그인':'使用其他账号登录','연결하지 못했습니다':'连接失败','다시 시도':'重试',
+'내 기록':'我的记录','경리 · 취합':'会计 · 汇总',
+'결제한 날 바로 한 줄 남기기':'付款当天立刻记一条','기록 수정':'修改记录','날짜':'日期','금액(원)':'金额（韩元）','사용 목적':'用途','비고 (인원·거래처 등)':'备注（人数·客户等）',
+'예: #':'例：#','예: #인 / 거래처 미팅':'例：#人 / 客户会面','예: 식대, 주유, 주차':'例：餐费、加油、停车',
+'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','소모품':'耗材','기타':'其他','현금':'现金',
+'저장':'保存','수정 저장':'保存修改','취소':'取消','수정':'修改','삭제':'删除','닫기':'关闭','추가':'添加','지정':'指定','완료':'完成',
+'#월 기록은':'#月的记录可修改至','까지 수정할 수 있고, 그 다음 날부터 잠깁니다.':'，次日起自动锁定。','#월 #일':'#月#日',
+'#월은 마감되었습니다.':'#月已截止。','이 달 기록은 수정·삭제할 수 없습니다. 고칠 내용이 있으면 경리에게 요청해 주세요.':'本月记录无法修改或删除。如需更正，请联系会计。',
+'#월 카드사 내역 대조':'#月信用卡明细核对','작성 필요 #건':'待填写 #笔','모두 작성됨':'已全部填写',
+'아직 #월 카드사 내역이 올라오지 않았습니다. 경리가 올리면 아래 기록이 자동으로 짝지어집니다.':'#月的信用卡明细尚未上传。会计上传后，下方记录将自动匹配。',
+'이 달에 내 카드로 올라온 내역이 없습니다. 경리 담당에게 내 카드가 등록되어 있는지 확인해 주세요.':'本月没有归属于我的卡的明细。请向会计确认我的卡是否已登记。',
+'#월 내 기록 (# 건 · #원)':'#月我的记录（#笔 · #韩元）','#월 내 기록 (#건 · #원)':'#月我的记录（#笔 · #韩元）','아직 기록이 없습니다.':'还没有记录。',
+'카드 내역과 일치':'与卡明细一致','카드 내역 없음':'无对应卡明细','카드 내역에 없는 기록 (현금·개인카드이거나 금액·날짜가 다른 기록)':'无对应卡明细的记录（现金/个人卡，或金额、日期不一致）',
+'‘카드 내역 없음’은 현금·개인카드이거나 금액·날짜가 다르게 적힌 기록입니다. 위 대조 목록에서 직접 연결할 수 있습니다.':'“无对应卡明细”表示该记录为现金/个人卡，或金额、日期填写不一致。可在上方核对列表中手动关联。',
+'내 기록과 연결…':'关联到我的记录…','연결 해제':'取消关联','내 내역 엑셀로 받기':'下载我的明细（Excel）',
+'자동 일치':'自动匹配','자동 일치(날짜 다름)':'自动匹配（日期不同）','직접 작성':'手动填写','작성 필요':'待填写',
+'#월 보기':'查看#月','#월 카드 내역 중':'#月信用卡明细中有','#건':'#笔','의 용도가 비어 있습니다.':'用途未填写。','#원':'#韩元',
+'입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.':'修改输入框内容后会立即保存。已截止的月份会计也可以修改。','이 직원에게 연결된 카드사 내역이 없습니다.':'没有与该员工关联的信用卡明细。',
+'· #월 건별 내역':'· #月逐笔明细','닫기 ':'关闭',
+'회사 선택 (전체 관리자)':'选择公司（总管理员）','전체 보기':'查看全部','카드사 엑셀 올리기와 마감은 회사를 하나 골라야 합니다.':'上传信用卡Excel和截止操作需要先选择一个公司。',
+'경리 · 우리 회사 직원의 기록과 우리 회사 카드 파일만 다룹니다.':'会计 · 仅处理本公司员工的记录和本公司的卡文件。',
+'#. #월 카드사 내역 올리기':'#. 上传#月信用卡明细','#. @ · #월 카드사 내역 올리기':'#. @ · 上传#月信用卡明细',
+'위에서 회사를 먼저 선택해 주세요.':'请先在上方选择公司。',
+'카드사에서 받은 엑셀(.xlsx / .xls / .csv)을 올리면 @ 직원들이 남긴 기록이 날짜·금액으로 자동 짝지어집니다.':'上传从发卡行获取的Excel（.xlsx / .xls / .csv）后，@员工留下的记录将按日期和金额自动匹配。',
+'· 총 #행. 아래 열 지정이 맞는지 확인해 주세요.':'· 共#行。请确认下方的列设置是否正确。',
+'제목 행 번호':'标题行号','사용일 열':'日期列','금액 열':'金额列','가맹점 열':'商户列','카드·직원 구분 열':'卡·员工标识列','선택 안 함':'不选择',
+'읽은 내역':'已读取明细','· 읽지 못한 줄 #개 (행 #)':'· 无法读取的行 #个（第#行）','· 읽지 못한 줄 #개 (행 # …)':'· 无法读取的行 #个（第#行 …）',
+'사용일 열과 금액 열을 지정해 주세요.':'请指定日期列和金额列。',
+'카드·직원 구분 열이 없으면 직원과 자동으로 연결되지 않습니다. 카드번호나 이름이 있는 열을 지정해 주세요.':'没有卡·员工标识列时，无法自动关联到员工。请指定包含卡号或姓名的列。',
+'올라온 내역의 대부분이 #월이 아닙니다. 위쪽 달 선택이 맞는지 확인해 주세요.':'上传明细大部分不是#月的。请确认上方月份选择是否正确。',
+'사용일':'日期','가맹점':'商户','금액':'金额','구분':'类别',
+'#월 내역으로 올리고 자동 취합':'作为#月明细上传并自动汇总',
+'카드 구분값이 어느 직원 것인지 정해 주세요':'请指定该卡标识对应的员工','한 번만 정해 두면 다음 달부터는 자동으로 연결됩니다.':'只需指定一次，下个月起将自动关联。',
+'@ · #건 ·':'@ · #笔 ·','(비어 있음)':'（空）','직원 선택':'选择员工',
+'#. #월 마감':'#. #月截止','#. @ · #월 마감':'#. @ · #月截止',
+'마감됨':'已截止','다시 열림':'已重新开放','진행 중':'进行中','자동 마감됨':'已自动截止',
+'직원이 수정할 수 없습니다':'员工无法修改','경리가 열어 둔 상태라 직원이 수정할 수 있습니다':'会计已重新开放，员工可以修改',
+'#월 #일이(가) 지나 잠겼습니다':'#月#日已过，已锁定','#월 #일까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다':'员工可修改至#月#日，次日自动锁定',
+'지금 마감':'立即截止','다시 열기':'重新开放','자동 규칙으로 되돌리기':'恢复自动规则',
+'#. 작성 현황 · #월':'#. 填写情况 · #月','#. 작성 현황 · @ · #월':'#. 填写情况 · @ · #月','올라온 카드사 내역이 없습니다.':'尚无已上传的信用卡明细。',
+'회사':'公司','직원':'员工','작성':'已填写','미작성 #':'未填写 #','# / #건':'# / #笔','전체 # / #건 작성':'共 # / #笔已填写',
+'엑셀로 내려받기':'下载Excel','CSV로 내려받기':'下载CSV',
+'직원 설정':'员工设置','직원이 어느 회사 소속인지 지정해 두면 그 회사 경리가 올린 파일과 연결됩니다.':'指定员工所属公司后，将与该公司会计上传的文件关联。',
+'직원이 어느 회사 소속인지 지정해 두면 그 회사 경리가 올린 파일과 연결됩니다. 소속이 비어 있는 직원은 우리 회사로 지정할 수 있습니다.':'指定员工所属公司后，将与该公司会计上传的文件关联。未指定所属的员工可以指定为本公司。',
+'소속':'所属公司','카드 구분값':'卡标识','경리 권한':'会计权限','미지정':'未指定','없음':'无','전체':'全部',
+'카드 구분값 직접 추가 (끝 #자리 또는 이름)':'手动添加卡标识（末#位或姓名）',
+'(용도 없음)':'（无用途）',
+'#건을 올렸습니다':'已上传#笔','· 직원 지정이 필요한 카드 #개':'· 有#张卡需要指定员工',
+'경리 권한을 정했습니다':'已设置会计权限','경리 권한을 뺐습니다':'已取消会计权限','구분값과 직원을 입력해 주세요':'请输入卡标识并选择员工',
+'금액을 숫자로 입력해 주세요':'请用数字输入金额','날짜를 입력해 주세요':'请输入日期','사용 목적을 입력해 주세요 (예: 식대)':'请输入用途（例：餐费）',
+'내려받기 실패':'下载失败','다시 열었습니다':'已重新开放','마감했습니다':'已截止','불러오기 실패':'加载失败','삭제했습니다':'已删除','소속을 정했습니다':'已设置所属公司',
+'엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요':'无法加载Excel组件，请刷新页面','연결했습니다':'已关联','올리기 실패':'上传失败',
+'이 기록을 삭제할까요?':'要删除这条记录吗？','자동 규칙으로 되돌렸습니다':'已恢复自动规则','저장 실패':'保存失败','저장했습니다':'已保存','지정했습니다':'已指定',
+'직원을 선택해 주세요':'请选择员工','추가했습니다':'已添加','파일을 읽지 못했습니다:':'无法读取文件：','회사를 먼저 선택해 주세요':'请先选择公司',
+'#월을 지금 마감할까요? 직원은 이 달 기록을 수정·삭제할 수 없게 됩니다.':'要立即截止#月吗？员工将无法修改或删除本月记录。',
+'#월에 이미 올라온 내역 #건이 있습니다. 새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다. 계속할까요?':'#月已上传#笔明细。重新上传将替换原有明细，员工在明细上直接填写的用途将丢失。要继续吗？',
+'로그인이 필요합니다':'需要登录','직원 계정이 아닙니다':'不是员工账号','경리 권한이 필요합니다':'需要会计权限','금액을 입력해 주세요':'请输入金额',
+'마감된 달입니다. 수정이 필요하면 경리에게 요청해 주세요':'该月已截止。如需修改，请联系会计。','마감된 달의 기록입니다. 수정이 필요하면 경리에게 요청해 주세요':'这是已截止月份的记录。如需修改，请联系会计。',
+'마감된 달의 기록입니다. 삭제가 필요하면 경리에게 요청해 주세요':'这是已截止月份的记录。如需删除，请联系会计。','기록을 찾을 수 없습니다':'找不到该记录','내역을 찾을 수 없습니다':'找不到该明细',
+'이미 다른 카드 내역과 연결된 기록입니다':'该记录已关联到其他卡明细','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','월 형식이 올바르지 않습니다':'月份格式不正确',
+'올릴 내역이 없습니다':'没有可上传的明细','한 번에 #건까지 올릴 수 있습니다':'一次最多上传#笔','카드 구분값이 비어 있습니다':'卡标识为空','직원을 찾을 수 없습니다':'找不到该员工',
+'다른 회사 소속 직원입니다':'该员工属于其他公司','자기 회사 직원만 지정할 수 있습니다':'只能指定本公司员工','경리 권한은 전체 관리자만 바꿀 수 있습니다':'只有总管理员可以更改会计权限',
+'전체 관리자는 한 명은 있어야 합니다':'至少需要保留一名总管理员','회사를 선택해 주세요':'请选择公司','상태 값이 올바르지 않습니다':'状态值不正确','다른 회사 직원은 볼 수 없습니다':'无法查看其他公司的员工'
+};
+function tr(s){
+ if(S.lang!=='zh'||s==null)return s;s=String(s);if(!/[가-힣]/.test(s))return s;
+ const lead=s.match(/^\s*/)[0],trail=s.match(/\s*$/)[0];let core=s.trim();
+ const cos=[],nums=[];
+ core=core.replace(/(CH|성신|에잇싱크|부강)/g,m=>{cos.push(m);return '@'}).replace(/\d[\d,]*/g,m=>{nums.push(m);return '#'}).replace(/\s+/g,' ');
+ const z=ZH[core];if(z===undefined)return s.replace(/(\d)원/g,'$1韩元');
+ let i=0,j=0;return lead+z.replace(/@/g,()=>cos[i++]||'@').replace(/#/g,()=>nums[j++]||'#')+trail}
+function ask(m){return confirm(tr(m))}
+function applyLang(){
+ const zh=S.lang==='zh';document.body.classList.toggle('zh',zh);document.documentElement.lang=zh?'zh':'ko';
+ const b=document.getElementById('lgbtn');if(b)b.textContent=zh?'한국어':'中文';
+ document.title=zh?'公司信用卡记录':'법인카드 기록';
+ if(!zh)return;
+ const tw=document.createTreeWalker(document.body,4,null);const list=[];let n;
+ while(n=tw.nextNode()){const pn=n.parentNode.nodeName;if(pn==='SCRIPT'||pn==='STYLE'||pn==='TEXTAREA')continue;if(/[가-힣]/.test(n.nodeValue))list.push(n)}
+ for(const t of list){const v=tr(t.nodeValue);if(v!==t.nodeValue)t.nodeValue=v}
+ document.querySelectorAll('[placeholder],[title]').forEach(e=>{for(const a of ['placeholder','title']){const v=e.getAttribute(a);if(v&&/[가-힣]/.test(v))e.setAttribute(a,tr(v))}})}
+function toggleLang(){S.lang=S.lang==='zh'?'ko':'zh';try{localStorage.setItem('card_lang',S.lang)}catch(e){}if(S.me)render();else boot()}
 
 /* ===== 순수 함수 (파일 파싱) ===== */
 function ymd(y,m,d){y=+y;m=+m;d=+d;if(!(y>=2000&&y<=2100&&m>=1&&m<=12&&d>=1&&d<=31))return null;const t=new Date(Date.UTC(y,m-1,d));if(t.getUTCMonth()!==m-1)return null;return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
@@ -112,7 +201,7 @@ function buildRows(aoa,hdr,cols,defYear){
 function csvText(rows){return '\ufeff'+rows.map(r=>r.map(c=>{c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n')}
 
 /* ===== 공통 ===== */
-function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',err?4500:2200)}
+function toast(m,err){const t=$('#toast');t.textContent=tr(m);t.className=err?'err':'';t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',err?4500:2200)}
 async function api(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw error;return data}
 function curMonth(){const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')}
 function prevMonth(m){let [y,mo]=m.split('-').map(Number);mo--;if(mo<1){mo=12;y--}return y+'-'+String(mo).padStart(2,'0')}
@@ -121,7 +210,7 @@ const md=d=>{const p=String(d).split('-');return +p[1]+'/'+ +p[2]};
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 
 /* ===== 로그인 ===== */
-function authCard(inner){$('#hd').style.display='none';$('#main').innerHTML=`<div class="card" style="max-width:380px;margin:60px auto 0">${inner}</div>`}
+function authCard(inner){$('#hd').style.display='none';$('#main').innerHTML=`<div class="card" style="max-width:380px;margin:60px auto 0">${inner}<div style="text-align:center;margin-top:10px"><button class="ghost sm" onclick="toggleLang()">${S.lang==='zh'?'한국어':'中文'}</button></div></div>`;applyLang()}
 function showLogin(msg){
  authCard(`<div class="bold" style="font-size:20px;margin-bottom:2px">법인카드 기록</div><div class="small mut" style="margin-bottom:14px">픽업매니저·오더 프로그램과 같은 계정으로 로그인합니다</div>
  <label class="l">ID / Email</label><input id="lg_e" type="email" autocomplete="username">
@@ -162,6 +251,7 @@ function renderMy(){
  <div class="row" style="margin-top:8px"><div><label class="l">사용 목적</label><input id="f_p" list="pl" placeholder="예: 식대, 주유, 주차" value="${esc(ed?ed.purpose:'')}"><datalist id="pl">${PRESETS.map(p=>`<option value="${p}">`).join('')}</datalist></div>
  <div><label class="l">비고 (인원·거래처 등)</label><input id="f_m" placeholder="예: 3인 / 거래처 미팅" value="${esc(ed?ed.memo:'')}"></div></div>
  <div class="pre">${PRESETS.map(p=>`<button type="button" onclick="setP('${p}')">${p}</button>`).join('')}</div>
+ <div class="zhonly small mut" style="margin-top:6px">提示：记录将提交给韩国会计部门，“用途”请点击上方按钮（会自动以韩文填入）；“备注”可以用中文填写。</div>
  <div style="margin-top:12px;display:flex;gap:8px"><button class="pri" style="flex:1" onclick="saveEntry()">${ed?'수정 저장':'저장'}</button>${ed?'<button onclick="cancelEdit()">취소</button>':''}</div></div>`;
  const orphan=my.entries.filter(e=>!e.linked);
  if(my.loaded){
@@ -202,7 +292,7 @@ async function saveEntry(){
   const m=d.slice(0,7);S.editId=null;
   if(m!==S.month){S.month=m;$('#mon').value=m}
   toast('저장했습니다');await refresh();await loadPrev();render()}catch(e){toast(e.message||'저장 실패',true)}}
-async function delEntry(id){if(!confirm('이 기록을 삭제할까요?'))return;try{await api('card_entry_del',{p_id:id});toast('삭제했습니다');await refresh()}catch(e){toast(e.message,true)}}
+async function delEntry(id){if(!ask('이 기록을 삭제할까요?'))return;try{await api('card_entry_del',{p_id:id});toast('삭제했습니다');await refresh()}catch(e){toast(e.message,true)}}
 async function unlink(id){try{await api('card_stmt_link',{p_stmt:id,p_entry:null});await refresh()}catch(e){toast(e.message,true)}}
 async function fillRow(el){
  const it=el.closest('.item');const id=it.dataset.id;
@@ -239,7 +329,7 @@ function renderAcct(){
  h+='</div>';
  if(S.unm.length){
   h+=`<div class="card"><div class="ct">카드 구분값이 어느 직원 것인지 정해 주세요</div><div class="small mut" style="margin-bottom:8px">한 번만 정해 두면 다음 달부터는 자동으로 연결됩니다.</div>`;
-  for(const u of S.unm)h+=`<div class="row" style="margin-bottom:6px"><div><b>${esc(u.key||'(비어 있음)')}</b> <span class="mut small">${esc(u.company||'')} · ${u.n}건 · ${esc(u.sample||'')}</span></div><div><select id="um_${esc(u.key)}"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}${r.company?' ('+esc(r.company)+')':''}</option>`).join('')}</select></div><button class="fix pri sm" data-k="${esc(u.key)}" onclick="setOwner(this)">지정</button></div>`;
+  for(const u of S.unm)h+=`<div class="row" style="margin-bottom:6px"><div><b>${esc(u.key||'(비어 있음)')}</b> <span class="mut small">${esc(u.company||'')} · ${u.n}건 · <span>${esc(u.sample||'')}</span></span></div><div><select id="um_${esc(u.key)}"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}${r.company?' ('+esc(r.company)+')':''}</option>`).join('')}</select></div><button class="fix pri sm" data-k="${esc(u.key)}" onclick="setOwner(this)">지정</button></div>`;
   h+='</div>'}
  if(co){const mi=S.mi||{},stt=mi.state||'auto';
   const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':mi.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(mi)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(mi)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
@@ -253,7 +343,7 @@ function renderAcct(){
   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="ok" onclick="exportAll('xlsx')">엑셀로 내려받기</button><button onclick="exportAll('csv')">CSV로 내려받기</button></div>`}
  h+='</div>';
  if(S.detail){const d=S.detail,live=d.stmt.filter(x=>x.match!=='cancel'),need=live.filter(x=>!resolved(x)).length;
-  h+=`<div class="card" id="detailbox"><div class="ct">${esc(d.name)} · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
+  h+=`<div class="card" id="detailbox"><div class="ct"><b>${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
   if(!d.stmt.length)h+='<div class="mut small">이 직원에게 연결된 카드사 내역이 없습니다.</div>';
   for(const x of d.stmt){const [lb,cl]=MATCH[x.match]||MATCH.none,p=resolved(x),m=(x.memo||x.ememo||'');
    h+=`<div class="item${x.match!=='cancel'&&!p?' need':''}${x.match==='cancel'?' dim':''}" data-id="${x.id}"><div class="top"><span class="bold">${md(x.d)}</span><span class="gr">${esc(x.merchant||'-')}</span><span class="bold">${won(x.amount)}원</span><span class="chip ${cl}">${lb}</span></div>${x.match!=='cancel'?`<div class="in"><input class="sp" list="pl" placeholder="사용 목적" value="${esc(p)}"><input class="sm2" placeholder="비고" value="${esc(m)}"></div>`:''}</div>`}
@@ -280,10 +370,10 @@ async function onFile(f){
 function renderMap(){
  const b=$('#mapbox');if(!b)return;
  if(!S.sheet){b.innerHTML='';return}
- b.innerHTML=`<div class="small mut" style="margin:10px 0 6px">${esc(S.fileName)} · 총 ${S.sheet.length}행. 아래 열 지정이 맞는지 확인해 주세요.</div>
+ b.innerHTML=`<div class="small mut" style="margin:10px 0 6px"><b>${esc(S.fileName)}</b> · 총 ${S.sheet.length}행. 아래 열 지정이 맞는지 확인해 주세요.</div>
  <div class="row"><div><label class="l">제목 행 번호</label><input type="number" min="1" value="${S.hdr+1}" onchange="S.hdr=Math.max(0,(+this.value||1)-1);S.cols=guessCols(S.sheet[S.hdr]);renderMap()"></div>${colSel('d','사용일 열')}${colSel('a','금액 열')}</div>
  <div class="row" style="margin-top:8px">${colSel('m','가맹점 열')}${colSel('k','카드·직원 구분 열')}</div><div id="prevbox"></div>`;
- renderPrev()}
+ renderPrev();applyLang()}
 function renderPrev(){
  const pb=$('#prevbox');if(!pb)return;
  const row=(S.sheet||[])[S.hdr]||[];
@@ -291,22 +381,22 @@ function renderPrev(){
  if(S.cols.d<0||S.cols.a<0){pb.innerHTML='<div class="box warn">사용일 열과 금액 열을 지정해 주세요.</div>';return}
  const r=buildRows(S.sheet,S.hdr,S.cols,+S.month.slice(0,4));S.parsed=r;
  const inMonth=r.rows.filter(x=>x.d.slice(0,7)===S.month).length;
- let h=`<div class="box okbox">읽은 내역 <b>${r.rows.length}건</b>${r.bad.length?` · 읽지 못한 줄 ${r.bad.length}개 (행 ${r.bad.slice(0,8).join(', ')}${r.bad.length>8?' …':''})`:''}</div>`;
+ let h=`<div class="box okbox">읽은 내역 <b>${r.rows.length}건</b>${r.bad.length?` · 읽지 못한 줄 ${r.bad.length}개 (행 ${r.bad.slice(0,8).join(',')}${r.bad.length>8?' …':''})`:''}</div>`;
  if(S.cols.k<0)h+='<div class="box warn">카드·직원 구분 열이 없으면 직원과 자동으로 연결되지 않습니다. 카드번호나 이름이 있는 열을 지정해 주세요.</div>';
  if(r.rows.length&&inMonth<r.rows.length*0.5)h+=`<div class="box warn">올라온 내역의 대부분이 ${+S.month.slice(5)}월이 아닙니다. 위쪽 달 선택이 맞는지 확인해 주세요.</div>`;
  h+=`<table style="margin:8px 0"><tr><th>사용일</th><th>가맹점</th><th class="r">금액</th><th>구분</th></tr>${r.rows.slice(0,4).map(x=>`<tr><td>${x.d}</td><td>${esc(x.m)}</td><td class="r">${won(x.a)}</td><td>${esc(x.k)}</td></tr>`).join('')}</table>`;
  h+=`<button class="pri" ${r.rows.length?'':'disabled'} onclick="uploadStmt()">${+S.month.slice(5)}월 내역으로 올리고 자동 취합</button>`;
- pb.innerHTML=h}
+ pb.innerHTML=h;applyLang()}
 async function uploadStmt(){
  const r=S.parsed;if(!r||!r.rows.length)return;
  const have=(S.ov||[]).reduce((a,x)=>a+x.total,0);
- if(have&&!confirm(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
+ if(have&&!ask(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
  if(!acctCo()){toast('회사를 먼저 선택해 주세요',true);return}
  try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null});
   S.sheet=null;S.detail=null;toast(`${res.rows}건을 올렸습니다`+(res.unmapped.length?` · 직원 지정이 필요한 카드 ${res.unmapped.length}개`:''));
   await loadAcct();render()}catch(e){toast(e.message||'올리기 실패',true)}}
 async function setMonthState(st){
- if(st==='locked'&&!confirm(`${+S.month.slice(5)}월을 지금 마감할까요? 직원은 이 달 기록을 수정·삭제할 수 없게 됩니다.`))return;
+ if(st==='locked'&&!ask(`${+S.month.slice(5)}월을 지금 마감할까요? 직원은 이 달 기록을 수정·삭제할 수 없게 됩니다.`))return;
  try{await api('card_month_set',{p_month:S.month,p_state:st,p_company:isGlobal()?S.co:null});toast(st==='locked'?'마감했습니다':st==='open'?'다시 열었습니다':'자동 규칙으로 되돌렸습니다');await refresh()}catch(e){toast(e.message,true)}}
 async function setOwner(btn){const k=btn.dataset.k;const sel=document.getElementById('um_'+k);if(!sel||!sel.value){toast('직원을 선택해 주세요',true);return}
  try{await api('card_owner_set',{p_key:k,p_uid:sel.value});toast('지정했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
@@ -338,7 +428,7 @@ function render(){
  if(S.me.acct)h+=`<div class="tabs"><button class="${S.tab==='my'?'on':''}" onclick="setTab('my')">내 기록</button><button class="${S.tab==='acct'?'on':''}" onclick="setTab('acct')">경리 · 취합</button></div>`;
  h+=S.tab==='acct'&&S.me.acct?renderAcct():renderMy();
  $('#main').innerHTML=h;
- if(S.tab==='acct'&&S.sheet)renderMap()}
+ if(S.tab==='acct'&&S.sheet)renderMap();applyLang()}
 async function setTab(t){S.tab=t;try{sessionStorage.setItem('card_tab',t)}catch(e){}if(t==='acct')await loadAcct().catch(e=>toast(e.message,true));render()}
 document.addEventListener('change',e=>{
  const t=e.target;
