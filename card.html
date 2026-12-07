@@ -52,6 +52,7 @@ body .zhonly{display:none}body.zh .zhonly{display:block}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 <body>
 <header id="hd" style="display:none">
@@ -82,7 +83,7 @@ const ZH={
 '내 기록':'我的记录','경리 · 취합':'会计 · 汇总',
 '결제한 날 바로 한 줄 남기기':'付款当天立刻记一条','기록 수정':'修改记录','날짜':'日期','금액(원)':'金额（韩元）','사용 목적':'用途','비고 (인원·거래처 등)':'备注（人数·客户等）',
 '예: #':'例：#','예: #인 / 거래처 미팅':'例：#人 / 客户会面','예: 식대, 주유, 주차':'例：餐费、加油、停车',
-'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다.':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
+'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (.xlsx 원본은 서식까지 그대로, .xls 원본은 열 너비·병합·숫자 형식까지 유지됩니다)':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。（.xlsx原文件完全保留格式，.xls原文件保留列宽、合并单元格和数字格式）','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
 '저장':'保存','수정 저장':'保存修改','취소':'取消','수정':'修改','삭제':'删除','닫기':'关闭','추가':'添加','지정':'指定','완료':'完成',
 '#월 기록은':'#月的记录可修改至','까지 수정할 수 있고, 그 다음 날부터 잠깁니다.':'，次日起自动锁定。','#월 #일':'#月#日',
 '#월은 마감되었습니다.':'#月已截止。','이 달 기록은 수정·삭제할 수 없습니다. 고칠 내용이 있으면 경리에게 요청해 주세요.':'本月记录无法修改或删除。如需更正，请联系会计。',
@@ -343,7 +344,7 @@ function renderAcct(){
   for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
    h+=`<tr>${gl&&!co?`<td>${esc(r.company)}</td>`:''}<td>${r.user_id?`<button class="sm" onclick="openUser('${r.user_id}')">${esc(r.name)} ▸</button>`:esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
   h+=`</table><div class="small mut" style="margin-top:8px">전체 ${done} / ${tot}건 작성</div>
-  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다.</div>':''}`}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (.xlsx 원본은 서식까지 그대로, .xls 원본은 열 너비·병합·숫자 형식까지 유지됩니다)</div>':''}`}
  h+='</div>';
  if(S.detail){const d=S.detail,live=d.stmt.filter(x=>x.match!=='cancel'),need=live.filter(x=>!resolved(x)).length;
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
@@ -367,6 +368,9 @@ async function onFile(f){
   if(/\.csv$/i.test(f.name)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){t=new TextDecoder('euc-kr').decode(buf)}wb=XLSX.read(t,{type:'string'})}
   else wb=XLSX.read(buf,{type:'array'});
   const ws=wb.Sheets[wb.SheetNames[0]];
+  S.fileB64=null;S.fileExt=(f.name.match(/\.([^.]+)$/)||[])[1]||'';S.off=[0,0];
+  try{const rg=XLSX.utils.decode_range(ws['!ref']||'A1');S.off=[rg.s.r,rg.s.c]}catch(e){}
+  if(!/\.csv$/i.test(f.name)&&buf.byteLength<=4000000)S.fileB64=u8ToB64(new Uint8Array(buf));
   S.sheet=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});S.fileName=f.name;
   S.hdr=guessHeader(S.sheet);S.cols=guessCols(S.sheet[S.hdr]);renderMap()}
  catch(e){toast('파일을 읽지 못했습니다: '+(e.message||''),true)}}
@@ -396,7 +400,7 @@ async function uploadStmt(){
  const have=(S.ov||[]).reduce((a,x)=>a+x.total,0);
  if(have&&!ask(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
  if(!acctCo()){toast('회사를 먼저 선택해 주세요',true);return}
- try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null,p_src:{fname:S.fileName,aoa:S.sheet,hdr:S.hdr,cols:S.cols}});
+ try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null,p_src:{fname:S.fileName,aoa:S.sheet,hdr:S.hdr,cols:S.cols,b64:S.fileB64||null,meta:{ext:S.fileExt||'',off:S.off||[0,0]}}});
   S.sheet=null;S.detail=null;toast(`${res.rows}건을 올렸습니다`+(res.unmapped.length?` · 직원 지정이 필요한 카드 ${res.unmapped.length}개`:''));
   await loadAcct();render()}catch(e){toast(e.message||'올리기 실패',true)}}
 async function setMonthState(st){
@@ -408,20 +412,55 @@ async function addOwner(){const k=$('#nk').value.trim(),u=$('#nu').value;if(!k||
  try{await api('card_owner_set',{p_key:keyNorm(k),p_uid:u});toast('추가했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
 async function setAcct(id,v){try{await api('card_acct_set',{p_uid:id,p_on:!!v,p_company:v||'*'});toast(v?'경리 권한을 정했습니다':'경리 권한을 뺐습니다');S.me=await api('card_me');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
 async function setPerson(id,v){try{await api('card_person_set',{p_uid:id,p_company:v});toast('소속을 정했습니다');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
+function u8ToB64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function b64ToU8(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function colLetter(c){let s='';c++;while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s}
+/* .xlsx 원본의 서식을 그대로 두고 지정한 칸의 글자만 바꾼다 */
+async function patchXlsx(u8,edits){
+ const zip=await JSZip.loadAsync(u8);
+ let path='xl/worksheets/sheet1.xml';
+ try{const wbx=await zip.file('xl/workbook.xml').async('string'),rel=await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  const rid=(wbx.match(/<sheet\b[^>]*r:id="([^"]+)"/)||[])[1];
+  if(rid){const m=rel.match(new RegExp('<Relationship\\b[^>]*Id="'+rid+'"[^>]*>'));const t=m&&(m[0].match(/Target="([^"]+)"/)||[])[1];
+   if(t)path=t.startsWith('/')?t.slice(1):'xl/'+t}}catch(e){}
+ if(!zip.file(path))throw new Error('시트를 찾지 못했습니다');
+ const xml=await zip.file(path).async('string');
+ const doc=new DOMParser().parseFromString(xml,'application/xml');
+ if(doc.getElementsByTagName('parsererror').length)throw new Error('원본 시트를 읽지 못했습니다');
+ const ns=doc.documentElement.namespaceURI,sd=doc.getElementsByTagNameNS(ns,'sheetData')[0];
+ const colNum=ref=>{const L=ref.replace(/\d+/g,'');let n=0;for(const ch of L)n=n*26+ch.charCodeAt(0)-64;return n-1};
+ const rowEl=r=>{let prev=null;for(const e of Array.from(sd.children)){const n=+e.getAttribute('r');if(n===r)return e;if(n>r)break;prev=e}
+  const ne=doc.createElementNS(ns,'row');ne.setAttribute('r',r);if(prev&&prev.nextSibling)sd.insertBefore(ne,prev.nextSibling);else if(prev)sd.appendChild(ne);else sd.insertBefore(ne,sd.firstChild);return ne};
+ for(const ed of edits){
+  const r=ed.r+1,ref=colLetter(ed.c)+r,row=rowEl(r);let cell=null,after=null;
+  for(const e of Array.from(row.children)){const cn=colNum(e.getAttribute('r'));if(cn===ed.c){cell=e;break}if(cn<ed.c)after=e}
+  if(!cell){cell=doc.createElementNS(ns,'c');cell.setAttribute('r',ref);if(after&&after.nextSibling)row.insertBefore(cell,after.nextSibling);else if(after)row.appendChild(cell);else row.insertBefore(cell,row.firstChild)}
+  while(cell.firstChild)cell.removeChild(cell.firstChild);
+  cell.setAttribute('t','inlineStr');
+  const is=doc.createElementNS(ns,'is'),t=doc.createElementNS(ns,'t');t.setAttribute('xml:space','preserve');t.textContent=ed.txt;is.appendChild(t);cell.appendChild(is)}
+ zip.file(path,'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(doc.documentElement));
+ return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
 async function exportOrig(){
  try{if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
   const co=acctCo();if(!co){toast('회사를 먼저 선택해 주세요',true);return}
   const src=await api('card_src_get',{p_month:S.month,p_company:isGlobal()?co:null});
   if(!src){toast('이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요',true);return}
-  const aoa=src.aoa.map(r=>r.slice()),cols=src.cols||{};let nc=cols.n>=0?cols.n:-1;
-  if(nc<0){nc=Math.max(...aoa.map(r=>r.length));aoa[src.hdr][nc]='메모'}
-  for(const r of src.rows){
-   const txt=r.purpose?(r.purpose+(r.memo?' / '+r.memo:'')):'';
-   if(!txt||!aoa[r.row])continue;
-   while(aoa[r.row].length<=nc)aoa[r.row].push('');
-   aoa[r.row][nc]=txt}
+  const cols=src.cols||{},meta=src.meta||{},off=meta.off||[0,0],base=(src.fname||'카드내역').replace(/\.[^.]+$/,'');
+  let nc=cols.n>=0?cols.n:-1;const edits=[];
+  if(nc<0){nc=Math.max(...src.aoa.map(r=>r.length));edits.push({r:src.hdr,c:nc,txt:'메모'})}
+  for(const r of src.rows){const txt=r.purpose?(r.purpose+(r.memo?' / '+r.memo:'')):'';if(txt&&r.row!=null)edits.push({r:r.row,c:nc,txt})}
+  const name=`${base}_${co}_${S.month}_용도기재`;
+  const abs=edits.map(e=>({r:e.r+off[0],c:e.c+off[1],txt:e.txt}));
+  if(src.b64&&meta.ext&&/^xlsx$/i.test(meta.ext)&&typeof JSZip!=='undefined'){
+   download(name+'.xlsx',await patchXlsx(b64ToU8(src.b64),abs));return}
+  if(src.b64&&/^(xls|xlsm|xlsb)$/i.test(meta.ext||'')){
+   const wb=XLSX.read(b64ToU8(src.b64),{type:'array',cellStyles:true}),ws=wb.Sheets[wb.SheetNames[0]];
+   for(const e of abs){const a=XLSX.utils.encode_cell({r:e.r,c:e.c});ws[a]={t:'s',v:e.txt};const rg=XLSX.utils.decode_range(ws['!ref']);if(e.r>rg.e.r)rg.e.r=e.r;if(e.c>rg.e.c)rg.e.c=e.c;ws['!ref']=XLSX.utils.encode_range(rg)}
+   XLSX.writeFile(wb,name+'.xlsx',{cellStyles:true});return}
+  const aoa=src.aoa.map(r=>r.slice());
+  for(const e of edits){while(aoa[e.r].length<=e.c)aoa[e.r].push('');aoa[e.r][e.c]=e.txt}
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'sheet 1');
-  XLSX.writeFile(wb,`${(src.fname||'카드내역').replace(/\.[^.]+$/,'')}_${co}_${S.month}_용도기재.xlsx`)}
+  XLSX.writeFile(wb,name+'.xlsx')}
  catch(e){toast(e.message||'내려받기 실패',true)}}
 async function exportAll(kind){
  try{const rows=await api('card_export',{p_month:S.month,p_company:isGlobal()?(S.co||null):null});
