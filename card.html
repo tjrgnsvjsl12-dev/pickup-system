@@ -233,10 +233,15 @@ async function doLogout(){try{await sb.auth.signOut()}catch(e){}S.me=null;S.my=n
 async function loadMy(){S.my=await api('card_my',{p_month:S.month})}
 async function loadPrev(){try{const p=await api('card_my',{p_month:prevMonth(curMonth())});const need=(p.stmt||[]).filter(s=>s.match!=='cancel'&&!resolved(s)).length;S.prev={month:prevMonth(curMonth()),need,loaded:p.loaded}}catch(e){S.prev=null}}
 const isGlobal=()=>!!(S.me&&S.me.acct&&S.me.scope==='*');
-function acctCo(){return isGlobal()?S.co:(S.me&&S.me.scope)||''}
+const isMulti=()=>!!(S.me&&S.me.acct&&S.me.scope==='#');
+const canPick=()=>isGlobal()||isMulti();
+const scopesOf=()=>(S.me&&S.me.scopes)||[];
+const myCos=()=>isGlobal()?COMPANIES:scopesOf();
+const inScope=c=>isGlobal()||scopesOf().includes(c);
+function acctCo(){return canPick()?S.co:(S.me&&S.me.scope)||''}
 async function loadAcct(){
  const co=acctCo();
- const [ov,unm,ro,mi,lbs]=await Promise.all([api('card_overview',{p_month:S.month,p_company:isGlobal()?(S.co||null):null}),api('card_unmapped'),api('card_roster'),co?api('card_month_info',{p_month:S.month,p_company:co}):Promise.resolve(null),api('card_labels').catch(()=>[])]);
+ const [ov,unm,ro,mi,lbs]=await Promise.all([api('card_overview',{p_month:S.month,p_company:canPick()?(S.co||null):null}),api('card_unmapped'),api('card_roster'),co?api('card_month_info',{p_month:S.month,p_company:co}):Promise.resolve(null),api('card_labels').catch(()=>[])]);
  S.ov=ov;S.unm=unm;S.roster=ro;S.mi=mi;S.lbs=lbs||[]}
 async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await loadAcct();render()}catch(e){toast(e.message||'불러오기 실패',true)}}
 
@@ -335,7 +340,7 @@ function exportMine(){
 function colSel(k,label){const row=(S.sheet||[])[S.hdr]||[];
  return `<div><label class="l">${label}</label><select onchange="S.cols.${k}=+this.value;renderPrev()"><option value="-1">선택 안 함</option>${row.map((c,i)=>`<option value="${i}"${S.cols[k]===i?' selected':''}>${esc(String(c)||('열 '+(i+1)))}</option>`).join('')}</select></div>`}
 function coBar(){
- if(isGlobal())return `<div class="card"><div class="row"><div><label class="l">회사 선택 (전체 관리자)</label><select onchange="setCo(this.value)"><option value="">전체 보기</option>${COMPANIES.map(c=>`<option value="${c}"${S.co===c?' selected':''}>${c}</option>`).join('')}</select></div></div><div class="small mut" style="margin-top:6px">카드사 엑셀 올리기와 마감은 회사를 하나 골라야 합니다.</div></div>`;
+ if(canPick())return `<div class="card"><div class="row"><div><label class="l">회사 선택${isGlobal()?' (전체 관리자)':''}</label><select onchange="setCo(this.value)"><option value="">전체 보기</option>${myCos().map(c=>`<option value="${c}"${S.co===c?' selected':''}>${c}</option>`).join('')}</select></div></div><div class="small mut" style="margin-top:6px">카드사 엑셀 올리기와 마감은 회사를 하나 골라야 합니다.</div></div>`;
  return `<div class="small mut" style="margin-bottom:8px"><span class="chip c-pri">${esc(S.me.scope)}</span> 경리 · 우리 회사 직원의 기록과 우리 회사 카드 파일만 다룹니다.</div>`}
 async function openUser(uid){
  try{S.detail=await api('card_user_detail',{p_month:S.month,p_uid:uid});render();setTimeout(()=>{const e=document.getElementById('detailbox');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'})},30)}catch(e){toast(e.message,true)}}
@@ -347,7 +352,7 @@ async function setCo(v){S.detail=null;S.co=v;try{sessionStorage.setItem('card_co
 function renderAcct(){
  let h=coBar();const ov=S.ov||[],gl=isGlobal(),co=acctCo();
  const tot=ov.reduce((a,r)=>a+r.total,0),done=ov.reduce((a,r)=>a+r.done,0);
- const mine=S.roster.filter(r=>gl||r.company===''||r.company===S.me.scope);
+ const mine=S.roster.filter(r=>gl||r.company===''||inScope(r.company));
  h+=`<div class="card"><div class="ct">1. ${co?esc(co)+' · ':''}${+S.month.slice(5)}월 카드사 내역 올리기</div>`;
  if(!co)h+=`<div class="box warn">위에서 회사를 먼저 선택해 주세요.</div>`;
  else h+=`<div class="small mut" style="margin-bottom:8px">카드사에서 받은 엑셀(.xlsx / .xls / .csv)을 올리면 ${esc(co)} 직원들이 남긴 기록이 날짜·금액으로 자동 짝지어집니다.</div>
@@ -378,9 +383,9 @@ function renderAcct(){
   h+='<datalist id="pl">'+PRESETS.map(x=>`<option value="${x}">`).join('')+'</datalist></div>'}
  h+=`<div class="card"><div class="ct">직원 설정</div><div class="small mut" style="margin-bottom:8px">직원이 어느 회사 소속인지 지정해 두면 그 회사 경리가 올린 파일과 연결됩니다.${gl?'':' 소속이 비어 있는 직원은 우리 회사로 지정할 수 있습니다.'}</div><table><tr><th>직원</th><th>소속</th><th>카드 구분값</th><th>경리 권한</th></tr>`;
  for(const r of S.roster){
-  const canCo=gl||r.company===''||r.company===S.me.scope;
-  const coSel=canCo?`<select style="min-width:96px" onchange="setPerson('${r.id}',this.value)"><option value="">미지정</option>${(gl?COMPANIES:[S.me.scope]).map(c=>`<option value="${c}"${r.company===c?' selected':''}>${c}</option>`).join('')}</select>`:esc(r.company);
-  const acSel=gl?`<select style="min-width:96px" onchange="setAcct('${r.id}',this.value)"><option value=""${!r.acct?' selected':''}>없음</option><option value="*"${r.scope==='*'?' selected':''}>전체</option>${COMPANIES.map(c=>`<option value="${c}"${r.scope===c?' selected':''}>${c}</option>`).join('')}</select>`:(r.acct?esc(r.scope==='*'?'전체':r.scope):'-');
+  const canCo=gl||r.company===''||inScope(r.company);
+  const coSel=canCo?`<select style="min-width:96px" onchange="setPerson('${r.id}',this.value)"><option value="">미지정</option>${myCos().map(c=>`<option value="${c}"${r.company===c?' selected':''}>${c}</option>`).join('')}</select>`:esc(r.company);
+  const rs=r.scopes||(r.acct&&r.scope?[r.scope]:[]);const acSel=gl?`<div class="small" style="display:flex;flex-wrap:wrap;gap:4px 10px">${['*',...COMPANIES].map(c=>`<label style="display:flex;gap:3px;align-items:center;white-space:nowrap"><input type="checkbox" style="width:auto" ${rs.includes(c)?'checked':''} onchange="toggleAcct('${r.id}','${c}',this.checked)">${c==='*'?'전체':c}</label>`).join('')}</div>`:(rs.length?esc(rs.map(c=>c==='*'?'전체':c).join(', ')):'-');
   h+=`<tr><td>${esc(r.name)}</td><td>${coSel}</td><td class="small">${r.keys.length?r.keys.map(esc).join(', '):'<span class="mut">-</span>'}</td><td>${acSel}</td></tr>`}
  h+=`</table><div class="row" style="margin-top:10px"><div><label class="l">카드 구분값 직접 추가 (끝 4자리 또는 이름)</label><input id="nk" placeholder="예: 1234"></div><div><label class="l">직원</label><select id="nu"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><div><label class="l">또는 이름 직접 입력 (공용카드 등)</label><input id="nn" placeholder="예: 공용카드"></div><button class="fix" onclick="addOwner()">추가</button></div>${(S.lbs||[]).length?`<div class="small" style="margin-top:10px"><b>이름으로 지정된 카드</b> · ${S.lbs.map(x=>esc(x.name)+' ('+esc(x.key)+')').join(', ')}<div class="mut">직원을 선택해 다시 지정하면 그 직원 것으로 바뀝니다.</div></div>`:''}</div>`;
  return h}
@@ -452,17 +457,18 @@ async function uploadStmt(){
  const have=(S.ov||[]).reduce((a,x)=>a+x.total,0);
  if(have&&!ask(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
  if(!acctCo()){toast('회사를 먼저 선택해 주세요',true);return}
- try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null,p_src:{fname:S.fileName,aoa:S.sheet,hdr:S.hdr,cols:S.cols,b64:S.fileB64||null,meta:{ext:S.fileExt||'',off:S.off||[0,0]}}});
+ try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:canPick()?S.co:null,p_src:{fname:S.fileName,aoa:S.sheet,hdr:S.hdr,cols:S.cols,b64:S.fileB64||null,meta:{ext:S.fileExt||'',off:S.off||[0,0]}}});
   S.sheet=null;S.detail=null;toast(`${res.rows}건을 올렸습니다`+(res.unmapped.length?` · 직원 지정이 필요한 카드 ${res.unmapped.length}개`:''));
   await loadAcct();render()}catch(e){toast(e.message||'올리기 실패',true)}}
 async function setMonthState(st){
  if(st==='locked'&&!ask(`${+S.month.slice(5)}월을 지금 마감할까요? 직원은 이 달 기록을 수정·삭제할 수 없게 됩니다.`))return;
- try{await api('card_month_set',{p_month:S.month,p_state:st,p_company:isGlobal()?S.co:null});toast(st==='locked'?'마감했습니다':st==='open'?'다시 열었습니다':'자동 규칙으로 되돌렸습니다');await refresh()}catch(e){toast(e.message,true)}}
+ try{await api('card_month_set',{p_month:S.month,p_state:st,p_company:canPick()?S.co:null});toast(st==='locked'?'마감했습니다':st==='open'?'다시 열었습니다':'자동 규칙으로 되돌렸습니다');await refresh()}catch(e){toast(e.message,true)}}
 async function setOwner(btn){const k=btn.dataset.k;const sel=document.getElementById('um_'+k),nm=((document.getElementById('un_'+k)||{}).value||'').trim();if(nm&&sel&&!sel.value){try{await api('card_owner_name_set',{p_key:k,p_name:nm});toast('이름으로 지정했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}return}
  if(!sel||!sel.value){toast('직원을 선택하거나 이름을 입력해 주세요',true);return}
  try{await api('card_owner_set',{p_key:k,p_uid:sel.value});toast('지정했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
 async function addOwner(){const k=$('#nk').value.trim(),u=$('#nu').value,nm=(($('#nn')||{}).value||'').trim();if(!k||(!u&&!nm)){toast('구분값과 직원(또는 이름)을 입력해 주세요',true);return}
  try{if(!u&&nm)await api('card_owner_name_set',{p_key:keyNorm(k),p_name:nm});else await api('card_owner_set',{p_key:keyNorm(k),p_uid:u});toast('추가했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
+async function toggleAcct(id,c,on){try{await api('card_acct_toggle',{p_uid:id,p_company:c,p_on:on});toast(on?'경리 권한을 줬습니다':'경리 권한을 뺐습니다');S.me=await api('card_me');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
 async function setAcct(id,v){try{await api('card_acct_set',{p_uid:id,p_on:!!v,p_company:v||'*'});toast(v?'경리 권한을 정했습니다':'경리 권한을 뺐습니다');S.me=await api('card_me');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
 async function setPerson(id,v){try{await api('card_person_set',{p_uid:id,p_company:v});toast('소속을 정했습니다');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
 function u8ToB64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
@@ -566,7 +572,7 @@ function setFmt(v){try{localStorage.setItem('card_fmt2',v)}catch(e){}}
 async function exportOrig(){
  try{if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
   const co=acctCo();if(!co){toast('회사를 먼저 선택해 주세요',true);return}
-  const src=await api('card_src_get',{p_month:S.month,p_company:isGlobal()?co:null});
+  const src=await api('card_src_get',{p_month:S.month,p_company:canPick()?co:null});
   if(!src){toast('이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요',true);return}
   const cols=src.cols||{},meta=src.meta||{},off=meta.off||[0,0],base=(src.fname||'카드내역').replace(/\.[^.]+$/,'');
   let nc=cols.n>=0?cols.n:-1;const edits=[];
@@ -589,13 +595,13 @@ async function exportOrig(){
   XLSX.writeFile(wb,name+'.xlsx')}
  catch(e){toast(e.message||'내려받기 실패',true)}}
 async function exportAll(kind){
- try{const rows=await api('card_export',{p_month:S.month,p_company:isGlobal()?(S.co||null):null});
+ try{const rows=await api('card_export',{p_month:S.month,p_company:canPick()?(S.co||null):null});
   const head=['회사','성명','사용일','가맹점','금액','사용목적','비고','구분'];
   const line=r=>[r.company,r.name,r.d,r.merchant,r.amount,r.match==='cancel'?'':r.purpose,r.memo,(MATCH[r.match]||[''])[0]];
   const all=[head,...rows.map(line)];
   if(kind==='csv'){download(`카드사용내역_${acctCo()||'전체'}_${S.month}.csv`,new Blob([csvText(all)],{type:'text/csv;charset=utf-8'}));return}
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(all),'전체');
-  try{const orp=await api('card_orphans',{p_month:S.month,p_company:isGlobal()?(S.co||null):null});
+  try{const orp=await api('card_orphans',{p_month:S.month,p_company:canPick()?(S.co||null):null});
    if(orp.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['회사','성명','사용일','금액','사용목적','비고'],...orp.map(o=>[o.company,o.name,o.d,o.amount,o.purpose,o.memo])]),'카드내역 없음')}catch(e){}
   const by={};for(const r of rows)(by[r.name]=by[r.name]||[]).push(r);
   const used=new Set(['전체']);
