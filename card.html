@@ -95,7 +95,7 @@ const ZH={
 '카드 내역과 일치':'与卡明细一致','카드 내역 없음':'无对应卡明细','카드 내역에 없는 기록 (현금·개인카드이거나 금액·날짜가 다른 기록)':'无对应卡明细的记录（现金/个人卡，或金额、日期不一致）',
 '‘카드 내역 없음’은 현금·개인카드이거나 금액·날짜가 다르게 적힌 기록입니다. 위 대조 목록에서 직접 연결할 수 있습니다.':'“无对应卡明细”表示该记录为现金/个人卡，或金额、日期填写不一致。可在上方核对列表中手动关联。',
 '내 기록과 연결…':'关联到我的记录…','연결 해제':'取消关联','내 내역 엑셀로 받기':'下载我的明细（Excel）',
-'자동 일치':'自动匹配','자동 일치(날짜 다름)':'自动匹配（日期不同）','직접 작성':'手动填写','작성 필요':'待填写',
+'자동 일치':'自动匹配','자동 일치(날짜 다름)':'自动匹配（日期不同）','직접 작성':'手动填写','작성 필요':'待填写','엑셀 메모':'Excel备注',
 '#월 보기':'查看#月','#월 카드 내역 중':'#月信用卡明细中有','#건':'#笔','의 용도가 비어 있습니다.':'用途未填写。','#원':'#韩元',
 '입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.':'修改输入框内容后会立即保存。已截止的月份会计也可以修改。','이 직원에게 연결된 카드사 내역이 없습니다.':'没有与该员工关联的信用卡明细。',
 '· #월 건별 내역':'· #月逐笔明细','닫기 ':'关闭',
@@ -241,6 +241,7 @@ async function loadAcct(){
 async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await loadAcct();render()}catch(e){toast(e.message||'불러오기 실패',true)}}
 
 /* ===== 내 기록 ===== */
+function mchip(s){return s.match==='none'&&resolved(s)?['엑셀 메모','c-ok']:(MATCH[s.match]||MATCH.none)}
 function resolved(s){return (s.purpose||s.epurpose||s.memo||s.ememo||s.cmemo||'').trim()}
 function dl(my){const p=String(my.deadline||'').split('-');return p.length===3?(+p[1]+'월 '+ +p[2]+'일'):''}
 function renderMy(){
@@ -265,7 +266,7 @@ function renderMy(){
   h+=`<div class="card"><div class="ct">${+S.month.slice(5)}월 카드사 내역 대조 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span></div>`;
   if(!st.length)h+=`<div class="mut small">이 달에 내 카드로 올라온 내역이 없습니다. 경리 담당에게 내 카드가 등록되어 있는지 확인해 주세요.</div>`;
   for(const s of st){
-   const [lb,cl]=MATCH[s.match]||MATCH.none,p=resolved(s),m=(s.memo||s.ememo||s.cmemo||'');
+   const [lb,cl]=mchip(s),p=resolved(s),m=(s.memo||s.ememo||s.cmemo||'');
    const need1=s.match!=='cancel'&&!p;
    h+=`<div class="item${need1?' need':''}${s.match==='cancel'?' dim':''}" data-id="${s.id}"><div class="top"><span class="bold">${md(s.d)}</span><span class="gr">${esc(s.merchant||'-')}</span><span class="bold">${won(s.amount)}원</span><span class="chip ${cl}">${lb}</span></div>`;
    if(s.match!=='cancel'){
@@ -313,7 +314,7 @@ async function fillRow(el){
   /* 화면을 다시 그리지 않고 이 줄과 건수만 바꾼다 (다른 칸 클릭이 끊기지 않게) */
   row.purpose=p;row.memo=m;
   if(row.match==='none'&&(p||m))row.match='manual';else if(row.match==='manual'&&!row.entry_id&&!p&&!m)row.match='none';
-  const need1=row.match!=='cancel'&&!resolved(row),[lb,cl]=MATCH[row.match]||MATCH.none;
+  const need1=row.match!=='cancel'&&!resolved(row),[lb,cl]=mchip(row);
   it.classList.toggle('need',need1);
   const ch=it.querySelector('.top .chip:last-child');if(ch){ch.className='chip '+cl;ch.textContent=lb}
   const card=it.closest('.card'),hc=card&&card.querySelector('.ct .chip');
@@ -368,7 +369,7 @@ function renderAcct(){
  if(S.detail){const d=S.detail,live=d.stmt.filter(x=>x.match!=='cancel'),need=live.filter(x=>!resolved(x)).length;
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
   if(!d.stmt.length)h+='<div class="mut small">이 직원에게 연결된 카드사 내역이 없습니다.</div>';
-  for(const x of d.stmt){const [lb,cl]=MATCH[x.match]||MATCH.none,p=resolved(x),m=(x.memo||x.ememo||x.cmemo||'');
+  for(const x of d.stmt){const [lb,cl]=mchip(x),p=resolved(x),m=(x.memo||x.ememo||x.cmemo||'');
    h+=`<div class="item${x.match!=='cancel'&&!p?' need':''}${x.match==='cancel'?' dim':''}" data-id="${x.id}"><div class="top"><span class="bold">${md(x.d)}</span><span class="gr">${esc(x.merchant||'-')}</span><span class="bold">${won(x.amount)}원</span><span class="chip ${cl}">${lb}</span></div>${x.match!=='cancel'?`<div class="in"><input class="sp" type="hidden" value="${esc(x.purpose||x.epurpose||'')}"><input class="sm2" placeholder="메모" value="${esc(m)}"></div>`:''}</div>`}
   if(d.orphans.length){h+=`<div class="ct" style="margin-top:12px">카드 내역에 없는 기록 (현금·개인카드이거나 금액·날짜가 다른 기록)</div>`;
    for(const o of d.orphans)h+=`<div class="item"><div class="top"><span class="bold">${md(o.d)}</span><span class="bold">${won(o.amount)}원</span><span class="gr">${esc(o.purpose)}${o.memo?` <span class="mut small">· ${esc(o.memo)}</span>`:''}</span></div></div>`}
