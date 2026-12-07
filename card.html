@@ -83,7 +83,7 @@ const ZH={
 '내 기록':'我的记录','경리 · 취합':'会计 · 汇总',
 '결제한 날 바로 한 줄 남기기':'付款当天立刻记一条','기록 수정':'修改记录','날짜':'日期','금액(원)':'金额（韩元）','사용 목적':'用途','비고 (인원·거래처 등)':'备注（人数·客户等）',
 '예: #':'例：#','예: #인 / 거래처 미팅':'例：#人 / 客户会面','예: 식대, 주유, 주차':'例：餐费、加油、停车',
-'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。（保持原文件格式和样式不变）','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
+'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','메모 칸: 용도 / 비고':'备忘栏：用途 / 备注','메모 칸: 비고만':'备忘栏：仅备注','메모 칸: 용도만':'备忘栏：仅用途','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。（保持原文件格式和样式不变）','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
 '저장':'保存','수정 저장':'保存修改','취소':'取消','수정':'修改','삭제':'删除','닫기':'关闭','추가':'添加','지정':'指定','완료':'完成',
 '#월 기록은':'#月的记录可修改至','까지 수정할 수 있고, 그 다음 날부터 잠깁니다.':'，次日起自动锁定。','#월 #일':'#月#日',
 '#월은 마감되었습니다.':'#月已截止。','이 달 기록은 수정·삭제할 수 없습니다. 고칠 내용이 있으면 경리에게 요청해 주세요.':'本月记录无法修改或删除。如需更正，请联系会计。',
@@ -344,7 +344,7 @@ function renderAcct(){
   for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
    h+=`<tr>${gl&&!co?`<td>${esc(r.company)}</td>`:''}<td>${r.user_id?`<button class="sm" onclick="openUser('${r.user_id}')">${esc(r.name)} ▸</button>`:esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
   h+=`</table><div class="small mut" style="margin-top:8px">전체 ${done} / ${tot}건 작성</div>
-  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)</div>':''}`}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>'+fmtSel()+'':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)</div>':''}`}
  h+='</div>';
  if(S.detail){const d=S.detail,live=d.stmt.filter(x=>x.match!=='cancel'),need=live.filter(x=>!resolved(x)).length;
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
@@ -507,6 +507,9 @@ function patchXls(u8,edits){
  ent.content=nb;ent.size=nb.length;
  return XLSX.CFB.write(cfb,{fileType:'cfb'})}
 
+function getFmt(){try{return localStorage.getItem('card_fmt')||'both'}catch(e){return 'both'}}
+function fmtSel(){const f=getFmt();return `<select onchange="setFmt(this.value)" style="width:auto"><option value="both"${f==='both'?' selected':''}>메모 칸: 용도 / 비고</option><option value="memo"${f==='memo'?' selected':''}>메모 칸: 비고만</option><option value="purpose"${f==='purpose'?' selected':''}>메모 칸: 용도만</option></select>`}
+function setFmt(v){try{localStorage.setItem('card_fmt',v)}catch(e){}}
 async function exportOrig(){
  try{if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
   const co=acctCo();if(!co){toast('회사를 먼저 선택해 주세요',true);return}
@@ -515,7 +518,7 @@ async function exportOrig(){
   const cols=src.cols||{},meta=src.meta||{},off=meta.off||[0,0],base=(src.fname||'카드내역').replace(/\.[^.]+$/,'');
   let nc=cols.n>=0?cols.n:-1;const edits=[];
   if(nc<0){nc=Math.max(...src.aoa.map(r=>r.length));edits.push({r:src.hdr,c:nc,txt:'메모'})}
-  for(const r of src.rows){const txt=r.purpose?(r.purpose+(r.memo?' / '+r.memo:'')):'';if(txt&&r.row!=null)edits.push({r:r.row,c:nc,txt})}
+  for(const r of src.rows){const fm=getFmt();const txt=fm==='purpose'?r.purpose:fm==='memo'?(r.memo||r.purpose):(r.purpose?(r.purpose+(r.memo?' / '+r.memo:'')):'');if(txt&&r.row!=null)edits.push({r:r.row,c:nc,txt})}
   const name=`${base}_${co}_${S.month}_용도기재`;
   const abs=edits.map(e=>({r:e.r+off[0],c:e.c+off[1],txt:e.txt}));
   if(src.b64&&meta.ext&&/^xlsx$/i.test(meta.ext)&&typeof JSZip!=='undefined'){
