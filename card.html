@@ -82,7 +82,7 @@ const ZH={
 '내 기록':'我的记录','경리 · 취합':'会计 · 汇总',
 '결제한 날 바로 한 줄 남기기':'付款当天立刻记一条','기록 수정':'修改记录','날짜':'日期','금액(원)':'金额（韩元）','사용 목적':'用途','비고 (인원·거래처 등)':'备注（人数·客户等）',
 '예: #':'例：#','예: #인 / 거래처 미팅':'例：#人 / 客户会面','예: 식대, 주유, 주차':'例：餐费、加油、停车',
-'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
+'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다.':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
 '저장':'保存','수정 저장':'保存修改','취소':'取消','수정':'修改','삭제':'删除','닫기':'关闭','추가':'添加','지정':'指定','완료':'完成',
 '#월 기록은':'#月的记录可修改至','까지 수정할 수 있고, 그 다음 날부터 잠깁니다.':'，次日起自动锁定。','#월 #일':'#月#日',
 '#월은 마감되었습니다.':'#月已截止。','이 달 기록은 수정·삭제할 수 없습니다. 고칠 내용이 있으면 경리에게 요청해 주세요.':'本月记录无法修改或删除。如需更正，请联系会计。',
@@ -137,7 +137,7 @@ const ZH={
 '로그인이 필요합니다':'需要登录','직원 계정이 아닙니다':'不是员工账号','경리 권한이 필요합니다':'需要会计权限','금액을 입력해 주세요':'请输入金额',
 '마감된 달입니다. 수정이 필요하면 경리에게 요청해 주세요':'该月已截止。如需修改，请联系会计。','마감된 달의 기록입니다. 수정이 필요하면 경리에게 요청해 주세요':'这是已截止月份的记录。如需修改，请联系会计。',
 '마감된 달의 기록입니다. 삭제가 필요하면 경리에게 요청해 주세요':'这是已截止月份的记录。如需删除，请联系会计。','기록을 찾을 수 없습니다':'找不到该记录','내역을 찾을 수 없습니다':'找不到该明细',
-'이미 다른 카드 내역과 연결된 기록입니다':'该记录已关联到其他卡明细','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','월 형식이 올바르지 않습니다':'月份格式不正确',
+'이미 다른 카드 내역과 연결된 기록입니다':'该记录已关联到其他卡明细','월 형식이 올바르지 않습니다':'月份格式不正确',
 '올릴 내역이 없습니다':'没有可上传的明细','한 번에 #건까지 올릴 수 있습니다':'一次最多上传#笔','카드 구분값이 비어 있습니다':'卡标识为空','직원을 찾을 수 없습니다':'找不到该员工',
 '다른 회사 소속 직원입니다':'该员工属于其他公司','자기 회사 직원만 지정할 수 있습니다':'只能指定本公司员工','경리 권한은 전체 관리자만 바꿀 수 있습니다':'只有总管理员可以更改会计权限',
 '전체 관리자는 한 명은 있어야 합니다':'至少需要保留一名总管理员','회사를 선택해 주세요':'请选择公司','상태 값이 올바르지 않습니다':'状态值不正确','다른 회사 직원은 볼 수 없습니다':'无法查看其他公司的员工'
@@ -196,7 +196,7 @@ function buildRows(aoa,hdr,cols,defYear){
   const raw=[r[cols.d],r[cols.a],r[cols.m]];if(raw.every(x=>x===''||x==null))continue;
   const d=parseDate(r[cols.d],defYear),a=parseAmount(r[cols.a]);
   if(!d||isNaN(a)||a===0){if(!/합계|소계|총계|total/i.test(r.join(' ')))bad.push(i+1);continue}
-  const o={k:cols.k>=0?keyNorm(r[cols.k]):'',d,a,m:String(r[cols.m]==null?'':r[cols.m]).trim()};
+  const o={k:cols.k>=0?keyNorm(r[cols.k]):'',d,a,m:String(r[cols.m]==null?'':r[cols.m]).trim(),i};
   if(cols.n>=0){const nn=String(r[cols.n]==null?'':r[cols.n]).trim();if(nn&&nn!=='-')o.n=nn}
   rows.push(o);
   if(cols.c>=0){const ca=parseAmount(r[cols.c]);if(ca>0&&a>0)rows.push({...o,a:-ca,n:undefined})}}
@@ -343,7 +343,7 @@ function renderAcct(){
   for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
    h+=`<tr>${gl&&!co?`<td>${esc(r.company)}</td>`:''}<td>${r.user_id?`<button class="sm" onclick="openUser('${r.user_id}')">${esc(r.name)} ▸</button>`:esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
   h+=`</table><div class="small mut" style="margin-top:8px">전체 ${done} / ${tot}건 작성</div>
-  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="ok" onclick="exportAll('xlsx')">엑셀로 내려받기</button><button onclick="exportAll('csv')">CSV로 내려받기</button></div>`}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다.</div>':''}`}
  h+='</div>';
  if(S.detail){const d=S.detail,live=d.stmt.filter(x=>x.match!=='cancel'),need=live.filter(x=>!resolved(x)).length;
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
@@ -396,7 +396,7 @@ async function uploadStmt(){
  const have=(S.ov||[]).reduce((a,x)=>a+x.total,0);
  if(have&&!ask(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
  if(!acctCo()){toast('회사를 먼저 선택해 주세요',true);return}
- try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null});
+ try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null,p_src:{fname:S.fileName,aoa:S.sheet,hdr:S.hdr,cols:S.cols}});
   S.sheet=null;S.detail=null;toast(`${res.rows}건을 올렸습니다`+(res.unmapped.length?` · 직원 지정이 필요한 카드 ${res.unmapped.length}개`:''));
   await loadAcct();render()}catch(e){toast(e.message||'올리기 실패',true)}}
 async function setMonthState(st){
@@ -408,6 +408,21 @@ async function addOwner(){const k=$('#nk').value.trim(),u=$('#nu').value;if(!k||
  try{await api('card_owner_set',{p_key:keyNorm(k),p_uid:u});toast('추가했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
 async function setAcct(id,v){try{await api('card_acct_set',{p_uid:id,p_on:!!v,p_company:v||'*'});toast(v?'경리 권한을 정했습니다':'경리 권한을 뺐습니다');S.me=await api('card_me');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
 async function setPerson(id,v){try{await api('card_person_set',{p_uid:id,p_company:v});toast('소속을 정했습니다');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
+async function exportOrig(){
+ try{if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
+  const co=acctCo();if(!co){toast('회사를 먼저 선택해 주세요',true);return}
+  const src=await api('card_src_get',{p_month:S.month,p_company:isGlobal()?co:null});
+  if(!src){toast('이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요',true);return}
+  const aoa=src.aoa.map(r=>r.slice()),cols=src.cols||{};let nc=cols.n>=0?cols.n:-1;
+  if(nc<0){nc=Math.max(...aoa.map(r=>r.length));aoa[src.hdr][nc]='메모'}
+  for(const r of src.rows){
+   const txt=r.purpose?(r.purpose+(r.memo?' / '+r.memo:'')):'';
+   if(!txt||!aoa[r.row])continue;
+   while(aoa[r.row].length<=nc)aoa[r.row].push('');
+   aoa[r.row][nc]=txt}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'sheet 1');
+  XLSX.writeFile(wb,`${(src.fname||'카드내역').replace(/\.[^.]+$/,'')}_${co}_${S.month}_용도기재.xlsx`)}
+ catch(e){toast(e.message||'내려받기 실패',true)}}
 async function exportAll(kind){
  try{const rows=await api('card_export',{p_month:S.month,p_company:isGlobal()?(S.co||null):null});
   const head=['회사','성명','사용일','가맹점','금액','사용목적','비고','구분'];
