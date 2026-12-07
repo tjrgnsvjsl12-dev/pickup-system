@@ -39,6 +39,7 @@ label.l{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:0
 .c-ok{background:var(--ok-s);color:var(--ok)}.c-warn{background:var(--warn-s);color:var(--warn)}.c-bad{background:var(--bad-s);color:var(--bad)}.c-gray{background:#eef0f3;color:var(--mut)}.c-pri{background:var(--pri-s);color:var(--pri2)}
 .pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.pre button{min-height:32px;padding:3px 11px;font-size:13px;border-radius:16px}
 .item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.ktag{font-size:11px;color:#667085;background:#f2f4f7;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .item.need{border-color:#f5c27a;background:#fffaf1}.item.dim{opacity:.55}
 .item .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.item .top .gr{flex:1;min-width:120px}
 .item .in{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.item .in input{flex:1;min-width:130px}
@@ -246,6 +247,7 @@ async function loadAcct(){
 async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await loadAcct();render()}catch(e){toast(e.message||'불러오기 실패',true)}}
 
 /* ===== 내 기록 ===== */
+function ktag(s){const k=(s&&s.key)||'';return k&&!/^u-/.test(k)?`<span class="ktag">${esc(k)}</span>`:''}
 function mchip(s){return s.match==='none'&&resolved(s)?['엑셀 메모','c-ok']:(MATCH[s.match]||MATCH.none)}
 function resolved(s){return (s.purpose||s.epurpose||s.memo||s.ememo||s.cmemo||'').trim()}
 function dl(my){const p=String(my.deadline||'').split('-');return p.length===3?(+p[1]+'월 '+ +p[2]+'일'):''}
@@ -273,7 +275,7 @@ function renderMy(){
   for(const s of st){
    const [lb,cl]=mchip(s),p=resolved(s),m=(s.memo||s.ememo||s.cmemo||'');
    const need1=s.match!=='cancel'&&!p;
-   h+=`<div class="item${need1?' need':''}${s.match==='cancel'?' dim':''}" data-id="${s.id}"><div class="top"><span class="bold">${md(s.d)}</span><span class="gr">${esc(s.merchant||'-')}</span><span class="bold">${won(s.amount)}원</span><span class="chip ${cl}">${lb}</span></div>`;
+   h+=`<div class="item${need1?' need':''}${s.match==='cancel'?' dim':''}" data-id="${s.id}"><div class="top"><span class="bold">${md(s.d)}</span><span class="gr">${esc(s.merchant||'-')}</span>${ktag(s)}<span class="bold">${won(s.amount)}원</span><span class="chip ${cl}">${lb}</span></div>`;
    if(s.match!=='cancel'){
     h+=`<div class="in"><input class="sp" type="hidden" value="${esc(s.purpose||s.epurpose||'')}"${lk?' disabled':''}><input class="sm2" placeholder="메모" value="${esc(m)}"${lk?' disabled':''}></div>`;
     if(!lk&&s.match==='none'&&orphan.length){
@@ -377,7 +379,7 @@ function renderAcct(){
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${!d.uid&&d.company?esc(d.company)+' &gt; ':''}${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
   if(!d.stmt.length)h+='<div class="mut small">이 직원에게 연결된 카드사 내역이 없습니다.</div>';
   for(const x of d.stmt){const [lb,cl]=mchip(x),p=resolved(x),m=(x.memo||x.ememo||x.cmemo||'');
-   h+=`<div class="item${x.match!=='cancel'&&!p?' need':''}${x.match==='cancel'?' dim':''}" data-id="${x.id}"><div class="top"><span class="bold">${md(x.d)}</span><span class="gr">${esc(x.merchant||'-')}</span><span class="bold">${won(x.amount)}원</span><span class="chip ${cl}">${lb}</span></div>${x.match!=='cancel'?`<div class="in"><input class="sp" type="hidden" value="${esc(x.purpose||x.epurpose||'')}"><input class="sm2" placeholder="메모" value="${esc(m)}"></div>`:''}</div>`}
+   h+=`<div class="item${x.match!=='cancel'&&!p?' need':''}${x.match==='cancel'?' dim':''}" data-id="${x.id}"><div class="top"><span class="bold">${md(x.d)}</span><span class="gr">${esc(x.merchant||'-')}</span>${ktag(x)}<span class="bold">${won(x.amount)}원</span><span class="chip ${cl}">${lb}</span></div>${x.match!=='cancel'?`<div class="in"><input class="sp" type="hidden" value="${esc(x.purpose||x.epurpose||'')}"><input class="sm2" placeholder="메모" value="${esc(m)}"></div>`:''}</div>`}
   if(d.orphans.length){h+=`<div class="ct" style="margin-top:12px">카드 내역에 없는 기록 (현금·개인카드이거나 금액·날짜가 다른 기록)</div>`;
    for(const o of d.orphans)h+=`<div class="item"><div class="top"><span class="bold">${md(o.d)}</span><span class="bold">${won(o.amount)}원</span><span class="gr">${esc(o.purpose)}${o.memo?` <span class="mut small">· ${esc(o.memo)}</span>`:''}</span></div></div>`}
   h+='<datalist id="pl">'+PRESETS.map(x=>`<option value="${x}">`).join('')+'</datalist></div>'}
