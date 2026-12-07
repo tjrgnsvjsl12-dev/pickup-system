@@ -83,7 +83,7 @@ const ZH={
 '내 기록':'我的记录','경리 · 취합':'会计 · 汇总',
 '결제한 날 바로 한 줄 남기기':'付款当天立刻记一条','기록 수정':'修改记录','날짜':'日期','금액(원)':'金额（韩元）','사용 목적':'用途','비고 (인원·거래처 등)':'备注（人数·客户等）',
 '예: #':'例：#','예: #인 / 거래처 미팅':'例：#人 / 客户会面','예: 식대, 주유, 주차':'例：餐费、加油、停车',
-'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (.xlsx 원본은 서식까지 그대로, .xls 원본은 열 너비·병합·숫자 형식까지 유지됩니다)':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。（.xlsx原文件完全保留格式，.xls原文件保留列宽、合并单元格和数字格式）','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
+'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','비고':'备注','카드사 메모 열 (비고 초안)':'信用卡备忘列（备注草稿）','카드사 원본 파일에 용도·비고 채워서 받기':'下载填好用途·备注的信用卡原始文件','직원별 정리본(엑셀)':'按员工整理版（Excel）','원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)':'保持原文件不变，在备忘栏填入“用途 / 备注”。未填写的笔数保留信用卡原备忘。（保持原文件格式和样式不变）','이 달에 올린 원본 파일이 없습니다. 카드사 파일을 다시 올려 주세요':'本月没有已上传的原始文件，请重新上传信用卡文件','어느 회사 카드 내역인지 선택해 주세요':'请选择这是哪个公司的卡明细','취소금액 열':'取消金额列','소모품':'耗材','기타':'其他','현금':'现金',
 '저장':'保存','수정 저장':'保存修改','취소':'取消','수정':'修改','삭제':'删除','닫기':'关闭','추가':'添加','지정':'指定','완료':'完成',
 '#월 기록은':'#月的记录可修改至','까지 수정할 수 있고, 그 다음 날부터 잠깁니다.':'，次日起自动锁定。','#월 #일':'#月#日',
 '#월은 마감되었습니다.':'#月已截止。','이 달 기록은 수정·삭제할 수 없습니다. 고칠 내용이 있으면 경리에게 요청해 주세요.':'本月记录无法修改或删除。如需更正，请联系会计。',
@@ -344,7 +344,7 @@ function renderAcct(){
   for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
    h+=`<tr>${gl&&!co?`<td>${esc(r.company)}</td>`:''}<td>${r.user_id?`<button class="sm" onclick="openUser('${r.user_id}')">${esc(r.name)} ▸</button>`:esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
   h+=`</table><div class="small mut" style="margin-top:8px">전체 ${done} / ${tot}건 작성</div>
-  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (.xlsx 원본은 서식까지 그대로, .xls 원본은 열 너비·병합·숫자 형식까지 유지됩니다)</div>':''}`}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 용도·비고 채워서 받기</button>':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 “용도 / 비고”를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)</div>':''}`}
  h+='</div>';
  if(S.detail){const d=S.detail,live=d.stmt.filter(x=>x.match!=='cancel'),need=live.filter(x=>!resolved(x)).length;
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
@@ -440,6 +440,73 @@ async function patchXlsx(u8,edits){
   const is=doc.createElementNS(ns,'is'),t=doc.createElementNS(ns,'t');t.setAttribute('xml:space','preserve');t.textContent=ed.txt;is.appendChild(t);cell.appendChild(is)}
  zip.file(path,'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(doc.documentElement));
  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
+/* .xls(BIFF8) 원본에서 지정한 칸의 글자만 바꾼다. 서식·열 너비 등은 바이트 그대로. 실패하면 throw */
+function patchXls(u8,edits){
+ const cfb=XLSX.CFB.read(u8,{type:'array'});
+ const ent=XLSX.CFB.find(cfb,'/Workbook')||XLSX.CFB.find(cfb,'/Book');
+ if(!ent)throw new Error('no workbook stream');
+ const d=Uint8Array.from(ent.content),dv=new DataView(d.buffer,d.byteOffset,d.byteLength);
+ const U16=p=>dv.getUint16(p,true),U32=p=>dv.getUint32(p,true);
+ const recs=[];for(let p=0;p+4<=d.length;){const t=U16(p),l=U16(p+2);if(p+4+l>d.length)break;recs.push({p,t,l});p+=4+l}
+ if(recs[0].t!==0x809||U16(4)!==0x600)throw new Error('not biff8');
+ const bs=recs.filter(r=>r.t===0x85);if(bs.length!==1||d[bs[0].p+4+5]!==0)throw new Error('multi sheet');
+ const ss=U32(bs[0].p+4);const i0=recs.findIndex(r=>r.p===ss);if(i0<0||recs[i0].t!==0x809||U16(ss+6)!==0x10)throw new Error('bad sheet bof');
+ let i1=-1;for(let i=i0+1;i<recs.length;i++){if(recs[i].t===0x809)throw new Error('nested bof');if(recs[i].t===0x0A){i1=i;break}}
+ if(i1<0)throw new Error('no eof');
+ const sh=recs.slice(i0,i1+1);const CELL=[0x201,0xBE,0xFD,0x204,0x203,0x27E,0x205,0x06];
+ const key=new Map();for(const e of edits){if(e.txt.length>3000)e.txt=e.txt.slice(0,3000);key.set(e.r+','+e.c,e)}
+ /* 1) 셀 교체 → 새 레코드 목록 */
+ const out=[];const done=new Set();
+ const mk=(t,len)=>{const b=new Uint8Array(4+len),v=new DataView(b.buffer);v.setUint16(0,t,true);v.setUint16(2,len,true);return {b,v}};
+ const label=(r,c,xf,txt)=>{const n=txt.length,x=mk(0x204,9+2*n);x.v.setUint16(4,r,true);x.v.setUint16(6,c,true);x.v.setUint16(8,xf,true);x.v.setUint16(10,n,true);x.b[12]=1;for(let i=0;i<n;i++)x.v.setUint16(13+2*i,txt.charCodeAt(i),true);return x.b};
+ for(const r of sh){
+  const raw=d.slice(r.p,r.p+4+r.l);const o={t:r.t,b:raw,op:r.p};
+  if(CELL.includes(r.t)){
+   const row=U16(r.p+4),col=U16(r.p+6);
+   if(r.t===0xBE){const last=U16(r.p+4+r.l-2);let hit=false;for(let c=col;c<=last;c++)if(key.has(row+','+c))hit=true;
+    if(hit){for(let c=col;c<=last;c++){const xf=U16(r.p+8+(c-col)*2);const e=key.get(row+','+c);
+      if(e){out.push({t:0x204,b:label(row,c,xf,e.txt),op:-1});done.add(row+','+c)}
+      else{const x=mk(0x201,6);x.v.setUint16(4,row,true);x.v.setUint16(6,c,true);x.v.setUint16(8,xf,true);out.push({t:0x201,b:x.b,op:-1})}}continue}}
+   else{const e=key.get(row+','+col);if(e){if(r.t===0x06)throw new Error('formula cell');out.push({t:0x204,b:label(row,col,U16(r.p+8),e.txt),op:-1});done.add(row+','+col);continue}}}
+  out.push(o)}
+ const rv=o=>new DataView(o.b.buffer,o.b.byteOffset,o.b.byteLength);
+ for(const [k,e] of key){if(done.has(k))continue;
+  let li=-1,fi=-1,xf=15;
+  for(let i=0;i<out.length;i++){const o=out[i];if(!CELL.includes(o.t)||o.t===0xBE)continue;const rw=rv(o).getUint16(4,true);
+   if(rw===e.r){const cc=rv(o).getUint16(6,true);if(fi<0)fi=i;if(cc<e.c){li=i;xf=rv(o).getUint16(8,true)}}}
+  if(fi<0)throw new Error('row without cells '+k);
+  out.splice(li>=0?li+1:fi,0,{t:0x204,b:label(e.r,e.c,xf,e.txt),op:-1});done.add(k);
+  const ro=out.find(o=>o.t===0x208&&rv(o).getUint16(4,true)===e.r);if(ro&&rv(ro).getUint16(8,true)<e.c+1)rv(ro).setUint16(8,e.c+1,true);
+  const dm=out.find(o=>o.t===0x200);if(dm&&rv(dm).getUint16(14,true)<e.c+1)rv(dm).setUint16(14,e.c+1,true)}
+ /* 2) 새 위치 계산 */
+ let pos=ss;for(const o of out){o.np=pos;pos+=o.b.length}
+ const delta=pos-(recs[i1].p+4+recs[i1].l);
+ /* 3) 행 블록별 DBCELL, INDEX 다시 계산 */
+ const rowRec=[],dbc=[];let blockRows=[],blockCells=[];const blocks=[];
+ for(let i=0;i<out.length;i++){const o=out[i];
+  if(o.t===0x208){if(blockCells.length||blocks.pending){}blockRows.push(o)}
+  else if(CELL.includes(o.t)&&o.t!==0x06||o.t===0x06){blockCells.push(o)}
+  else if(o.t===0xD7){blocks.push({rows:blockRows,cells:blockCells,db:o});blockRows=[];blockCells=[]}}
+ const idxRec=out.find(o=>o.t===0x20B);
+ const recomputed=(bk,usePos)=>{const P=o=>usePos==='old'?o.op:o.np,L=o=>o.b.length;
+  const rows=bk.rows;if(!rows.length)throw new Error('empty block');
+  const fcByRow=new Map();for(const c of bk.cells){const rw=new DataView(c.b.buffer,c.b.byteOffset,c.b.byteLength).getUint16(4,true);if(!fcByRow.has(rw))fcByRow.set(rw,P(c))}
+  const rn=rows.map(r=>new DataView(r.b.buffer,r.b.byteOffset,r.b.byteLength).getUint16(4,true));
+  let ref=P(rows[0])+L(rows[0]);const ents=[];
+  for(let i=0;i<rn.length;i++){let tg=null;for(let j=i;j<rn.length;j++){if(fcByRow.has(rn[j])){tg=fcByRow.get(rn[j]);break}}
+   if(tg===null)tg=ref;ents.push(tg-ref);ref=tg}
+  const b=new Uint8Array(4+4+2*ents.length),v=new DataView(b.buffer);v.setUint16(0,0xD7,true);v.setUint16(2,4+2*ents.length,true);v.setUint32(4,P(bk.db)-P(rows[0]),true);ents.forEach((x,i)=>v.setUint16(8+2*i,x,true));return b};
+ for(const bk of blocks){const exp=recomputed(bk,'old'),cur=bk.db.b;if(exp.length!==cur.length||exp.some((x,i)=>x!==cur[i]))throw new Error('dbcell rule mismatch')}
+ for(const bk of blocks)bk.db.b=recomputed(bk,'new');
+ if(idxRec){const v=new DataView(idxRec.b.buffer,idxRec.b.byteOffset,idxRec.b.byteLength);const n=(idxRec.b.length-4-16)/4;if(n!==blocks.length)throw new Error('index count');
+  blocks.forEach((bk,i)=>v.setUint32(4+16+4*i,bk.db.np,true))}
+ else if(blocks.length)throw new Error('no index');
+ /* 4) 조립 */
+ let total=ss;for(const o of out)total+=o.b.length;const tailStart=recs[i1].p+4+recs[i1].l;total+=d.length-tailStart;
+ const nb=new Uint8Array(total);nb.set(d.subarray(0,ss),0);let q=ss;for(const o of out){nb.set(o.b,q);q+=o.b.length}nb.set(d.subarray(tailStart),q);
+ ent.content=nb;ent.size=nb.length;
+ return XLSX.CFB.write(cfb,{fileType:'cfb'})}
+
 async function exportOrig(){
  try{if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
   const co=acctCo();if(!co){toast('회사를 먼저 선택해 주세요',true);return}
@@ -453,6 +520,9 @@ async function exportOrig(){
   const abs=edits.map(e=>({r:e.r+off[0],c:e.c+off[1],txt:e.txt}));
   if(src.b64&&meta.ext&&/^xlsx$/i.test(meta.ext)&&typeof JSZip!=='undefined'){
    download(name+'.xlsx',await patchXlsx(b64ToU8(src.b64),abs));return}
+  if(src.b64&&/^xls$/i.test(meta.ext||'')&&cols.n>=0){
+   try{const o=patchXls(b64ToU8(src.b64),abs.map(e=>({...e})));
+    download(name+'.xls',new Blob([o],{type:'application/vnd.ms-excel'}));return}catch(e){console.warn('xls 직접 편집 불가, 대체 방식 사용:',e&&e.message)}}
   if(src.b64&&/^(xls|xlsm|xlsb)$/i.test(meta.ext||'')){
    const wb=XLSX.read(b64ToU8(src.b64),{type:'array',cellStyles:true}),ws=wb.Sheets[wb.SheetNames[0]];
    for(const e of abs){const a=XLSX.utils.encode_cell({r:e.r,c:e.c});ws[a]={t:'s',v:e.txt};const rg=XLSX.utils.decode_range(ws['!ref']);if(e.r>rg.e.r)rg.e.r=e.r;if(e.c>rg.e.c)rg.e.c=e.c;ws['!ref']=XLSX.utils.encode_range(rg)}
