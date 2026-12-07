@@ -129,7 +129,7 @@ const ZH={
 '(용도 없음)':'（无用途）',
 '#건을 올렸습니다':'已上传#笔','· 직원 지정이 필요한 카드 #개':'· 有#张卡需要指定员工',
 '경리 권한을 정했습니다':'已设置会计权限','경리 권한을 뺐습니다':'已取消会计权限','구분값과 직원을 입력해 주세요':'请输入卡标识并选择员工',
-'금액을 숫자로 입력해 주세요':'请用数字输入金额','날짜를 입력해 주세요':'请输入日期','메모를 입력해 주세요 (예: 5명 식사)':'请输入备注（例：5人用餐）','사용 목적 (선택)':'用途（选填）','메모 (인원·거래처 등)':'备注（人数·客户等）','메모':'备注','#년 #월':'#年#月',
+'금액을 숫자로 입력해 주세요':'请用数字输入金额','날짜를 입력해 주세요':'请输入日期','메모를 입력해 주세요 (예: 5명 식사)':'请输入备注（例：5人用餐）','사용 목적 (선택)':'用途（选填）','메모 (인원·거래처 등)':'备注（人数·客户等）','메모':'备注','카드사 엑셀 올리기':'上传信用卡Excel','날짜 열과 금액 열을 찾지 못했습니다. 카드사에서 받은 승인내역 엑셀이 맞는지 확인해 주세요.':'未找到日期列和金额列。请确认是否为从发卡行下载的消费明细Excel。','내 카드를 하나 이상 선택해 주세요':'请至少选择一张我的卡','내 카드를 선택해 주세요 (여러 개 가능)':'请选择我的卡（可多选）','이 카드가 내 카드가 맞는지 확인해 주세요':'请确认这是否是我的卡','(카드 구분 없음)':'（无卡标识）','#월 내 내역으로 올리기':'作为#月我的明细上传','올라온 내역의 대부분이 #월이 아닙니다. 위쪽 달 선택이 맞는지 확인해 주세요.':'上传明细大部分不是#月的。请确认上方月份选择是否正确。','· 읽지 못한 줄 #개':'· 无法读取的行 #个','· 이미 다른 직원이 쓰는 카드는 제외했습니다':'· 已排除其他员工使用的卡','#월에 이미 올라온 내 내역 #건이 있습니다. 새로 올리면 내 내역이 교체됩니다. 이미 쓴 메모는 같은 날짜·금액이면 유지됩니다. 계속할까요?':'#月已上传我的明细#笔。重新上传将替换我的明细；已填写的备注在日期·金额相同时会保留。要继续吗？','카드사에서 받은 #월 승인내역 엑셀을 올리면 내 카드 사용 내역이 목록으로 만들어지고, 메모만 적으면 됩니다.':'上传从发卡行下载的#月消费明细Excel后，会生成我的刷卡明细列表，只需填写备注即可。','선택한 카드는 이미 다른 직원에게 지정되어 있습니다. 경리에게 문의해 주세요':'所选的卡已被指定给其他员工，请联系会计','한 번에 #건까지 올릴 수 있습니다':'一次最多上传#笔','#년 #월':'#年#月',
 '내려받기 실패':'下载失败','다시 열었습니다':'已重新开放','마감했습니다':'已截止','불러오기 실패':'加载失败','삭제했습니다':'已删除','소속을 정했습니다':'已设置所属公司',
 '엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요':'无法加载Excel组件，请刷新页面','연결했습니다':'已关联','올리기 실패':'上传失败',
 '이 기록을 삭제할까요?':'要删除这条记录吗？','자동 규칙으로 되돌렸습니다':'已恢复自动规则','저장 실패':'保存失败','저장했습니다':'已保存','지정했습니다':'已指定',
@@ -259,6 +259,7 @@ function renderMy(){
  <div class="zhonly small mut" style="margin-top:6px">提示：记录将提交给韩国会计部门，“用途”请点击上方按钮（会自动以韩文填入）；“备注”可以用中文填写。</div>
  <div style="margin-top:12px;display:flex;gap:8px"><button class="pri" style="flex:1" onclick="saveEntry()">${ed?'수정 저장':'저장'}</button>${ed?'<button onclick="cancelEdit()">취소</button>':''}</div></div>`;
  const orphan=my.entries.filter(e=>!e.linked);
+ if(!lk)h+=`<div class="card"><div class="ct">카드사 엑셀 올리기</div><div class="small mut" style="margin-bottom:8px">카드사에서 받은 ${+S.month.slice(5)}월 승인내역 엑셀을 올리면 내 카드 사용 내역이 목록으로 만들어지고, 메모만 적으면 됩니다.</div><input type="file" id="mfl" accept=".xlsx,.xls,.csv" onchange="onMyFile(this.files[0])"><div id="mybox"></div></div>`;
  if(my.loaded){
   const st=my.stmt,live=st.filter(s=>s.match!=='cancel'),need=live.filter(s=>!resolved(s)).length;
   h+=`<div class="card"><div class="ct">${+S.month.slice(5)}월 카드사 내역 대조 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span></div>`;
@@ -392,6 +393,36 @@ async function onFile(f){
   S.sheet=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});S.fileName=f.name;
   S.hdr=guessHeader(S.sheet);S.cols=guessCols(S.sheet[S.hdr]);renderMap()}
  catch(e){toast('파일을 읽지 못했습니다: '+(e.message||''),true)}}
+const M={rows:null,bad:[],keys:[],name:''};
+async function onMyFile(f){
+ if(!f)return;if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
+ try{const buf=await f.arrayBuffer();let wb;
+  if(/\.csv$/i.test(f.name)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){t=new TextDecoder('euc-kr').decode(buf)}wb=XLSX.read(t,{type:'string'})}
+  else wb=XLSX.read(buf,{type:'array'});
+  const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  const hdr=guessHeader(aoa),cols=guessCols(aoa[hdr]);
+  if(cols.d<0||cols.a<0){M.rows=null;$('#mybox').innerHTML='<div class="box warn">날짜 열과 금액 열을 찾지 못했습니다. 카드사에서 받은 승인내역 엑셀이 맞는지 확인해 주세요.</div>';applyLang();return}
+  const r=buildRows(aoa,hdr,cols,+S.month.slice(0,4));M.rows=r.rows;M.bad=r.bad;M.name=f.name;
+  const cnt={};for(const x of r.rows)cnt[x.k]=(cnt[x.k]||0)+1;M.keys=Object.keys(cnt).map(k=>({k,n:cnt[k]}));
+  renderMyUp()}
+ catch(e){toast('파일을 읽지 못했습니다: '+(e.message||''),true)}}
+function renderMyUp(){
+ const b=$('#mybox');if(!b||!M.rows)return;
+ const inMonth=M.rows.filter(x=>x.d.slice(0,7)===S.month).length;
+ let h=`<div class="box okbox">읽은 내역 <b>${M.rows.length}건</b>${M.bad.length?` · 읽지 못한 줄 ${M.bad.length}개`:''}</div>`;
+ if(M.rows.length&&inMonth<M.rows.length*0.5)h+=`<div class="box warn">올라온 내역의 대부분이 ${+S.month.slice(5)}월이 아닙니다. 위쪽 달 선택이 맞는지 확인해 주세요.</div>`;
+ h+=`<div class="small mut" style="margin:8px 0 4px">${M.keys.length>1?'내 카드를 선택해 주세요 (여러 개 가능)':'이 카드가 내 카드가 맞는지 확인해 주세요'}</div>`;
+ for(const x of M.keys)h+=`<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" class="mk" value="${esc(x.k)}"${M.keys.length===1?' checked':''} style="width:auto"> <b>${esc(x.k||'(카드 구분 없음)')}</b> <span class="mut small">${x.n}건 · ${esc((M.rows.find(r=>r.k===x.k)||{}).m||'')}</span></label>`;
+ h+=`<button class="pri" style="margin-top:8px" onclick="uploadMine()">${+S.month.slice(5)}월 내 내역으로 올리기</button>`;
+ b.innerHTML=h;applyLang()}
+async function uploadMine(){
+ const keys=[...document.querySelectorAll('.mk:checked')].map(x=>x.value);
+ if(!keys.length){toast('내 카드를 하나 이상 선택해 주세요',true);return}
+ const rows=M.rows.filter(r=>keys.includes(r.k)).map(r=>({k:r.k,d:r.d,a:r.a,m:r.m,n:r.n}));
+ if((S.my&&S.my.stmt&&S.my.stmt.length)&&!ask(`${+S.month.slice(5)}월에 이미 올라온 내 내역 ${S.my.stmt.length}건이 있습니다.\n새로 올리면 내 내역이 교체됩니다. 이미 쓴 메모는 같은 날짜·금액이면 유지됩니다.\n계속할까요?`))return;
+ try{const res=await api('card_my_upload',{p_month:S.month,p_rows:rows,p_keys:keys});
+  M.rows=null;toast(`${res.rows}건을 올렸습니다`+((res.conflicts||[]).length?' · 이미 다른 직원이 쓰는 카드는 제외했습니다':''));await refresh();await loadPrev();render()}
+ catch(e){toast(e.message||'올리기 실패',true)}}
 function renderMap(){
  const b=$('#mapbox');if(!b)return;
  if(!S.sheet){b.innerHTML='';return}
