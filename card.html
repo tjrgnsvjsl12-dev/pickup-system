@@ -61,7 +61,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const won=n=>Number(n).toLocaleString('ko-KR');
 const PRESETS=['식대','주유','주차','통행료','접대','교통','소모품','기타'];
 const MATCH={exact:['자동 일치','c-ok'],near:['자동 일치(날짜 다름)','c-ok'],manual:['직접 작성','c-pri'],none:['작성 필요','c-warn'],cancel:['취소','c-gray']};
-const S={me:null,month:'',tab:'my',my:null,prev:null,ov:null,unm:[],roster:[],editId:null,sheet:null,fileName:'',hdr:0,cols:{d:-1,a:-1,m:-1,k:-1}};
+const COMPANIES=['CH','성신','에잇싱크','부강'];
+const S={co:'',mi:null,me:null,month:'',tab:'my',my:null,prev:null,ov:null,unm:[],roster:[],editId:null,sheet:null,fileName:'',hdr:0,cols:{d:-1,a:-1,m:-1,k:-1}};
 
 /* ===== 순수 함수 (파일 파싱) ===== */
 function ymd(y,m,d){y=+y;m=+m;d=+d;if(!(y>=2000&&y<=2100&&m>=1&&m<=12&&d>=1&&d<=31))return null;const t=new Date(Date.UTC(y,m-1,d));if(t.getUTCMonth()!==m-1)return null;return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
@@ -129,9 +130,12 @@ async function doLogout(){try{await sb.auth.signOut()}catch(e){}S.me=null;S.my=n
 /* ===== 데이터 ===== */
 async function loadMy(){S.my=await api('card_my',{p_month:S.month})}
 async function loadPrev(){try{const p=await api('card_my',{p_month:prevMonth(curMonth())});const need=(p.stmt||[]).filter(s=>s.match!=='cancel'&&!(s.purpose||s.epurpose)).length;S.prev={month:prevMonth(curMonth()),need,loaded:p.loaded}}catch(e){S.prev=null}}
+const isGlobal=()=>!!(S.me&&S.me.acct&&S.me.scope==='*');
+function acctCo(){return isGlobal()?S.co:(S.me&&S.me.scope)||''}
 async function loadAcct(){
- const [ov,unm,ro]=await Promise.all([api('card_overview',{p_month:S.month}),api('card_unmapped'),api('card_roster')]);
- S.ov=ov;S.unm=unm;S.roster=ro}
+ const co=acctCo();
+ const [ov,unm,ro,mi]=await Promise.all([api('card_overview',{p_month:S.month,p_company:isGlobal()?(S.co||null):null}),api('card_unmapped'),api('card_roster'),co?api('card_month_info',{p_month:S.month,p_company:co}):Promise.resolve(null)]);
+ S.ov=ov;S.unm=unm;S.roster=ro;S.mi=mi}
 async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await loadAcct();render()}catch(e){toast(e.message||'불러오기 실패',true)}}
 
 /* ===== 내 기록 ===== */
@@ -208,31 +212,41 @@ function exportMine(){
 /* ===== 경리 ===== */
 function colSel(k,label){const row=(S.sheet||[])[S.hdr]||[];
  return `<div><label class="l">${label}</label><select onchange="S.cols.${k}=+this.value;renderPrev()"><option value="-1">선택 안 함</option>${row.map((c,i)=>`<option value="${i}"${S.cols[k]===i?' selected':''}>${esc(String(c)||('열 '+(i+1)))}</option>`).join('')}</select></div>`}
+function coBar(){
+ if(isGlobal())return `<div class="card"><div class="row"><div><label class="l">회사 선택 (전체 관리자)</label><select onchange="setCo(this.value)"><option value="">전체 보기</option>${COMPANIES.map(c=>`<option value="${c}"${S.co===c?' selected':''}>${c}</option>`).join('')}</select></div></div><div class="small mut" style="margin-top:6px">카드사 엑셀 올리기와 마감은 회사를 하나 골라야 합니다.</div></div>`;
+ return `<div class="small mut" style="margin-bottom:8px"><span class="chip c-pri">${esc(S.me.scope)}</span> 경리 · 우리 회사 직원의 기록과 우리 회사 카드 파일만 다룹니다.</div>`}
+async function setCo(v){S.co=v;try{sessionStorage.setItem('card_co',v)}catch(e){}S.sheet=null;await loadAcct().catch(e=>toast(e.message,true));render()}
 function renderAcct(){
- let h='';const ov=S.ov||[];
+ let h=coBar();const ov=S.ov||[],gl=isGlobal(),co=acctCo();
  const tot=ov.reduce((a,r)=>a+r.total,0),done=ov.reduce((a,r)=>a+r.done,0);
- h+=`<div class="card"><div class="ct">1. ${+S.month.slice(5)}월 카드사 내역 올리기</div>
- <div class="small mut" style="margin-bottom:8px">카드사에서 받은 엑셀(.xlsx / .xls / .csv)을 올리면 직원들이 남긴 기록이 날짜·금액으로 자동 짝지어집니다.</div>
- <input type="file" id="fl" accept=".xlsx,.xls,.csv" onchange="onFile(this.files[0])">
- <div id="mapbox"></div></div>`;
+ const mine=S.roster.filter(r=>gl||r.company===''||r.company===S.me.scope);
+ h+=`<div class="card"><div class="ct">1. ${co?esc(co)+' · ':''}${+S.month.slice(5)}월 카드사 내역 올리기</div>`;
+ if(!co)h+=`<div class="box warn">위에서 회사를 먼저 선택해 주세요.</div>`;
+ else h+=`<div class="small mut" style="margin-bottom:8px">카드사에서 받은 엑셀(.xlsx / .xls / .csv)을 올리면 ${esc(co)} 직원들이 남긴 기록이 날짜·금액으로 자동 짝지어집니다.</div>
+ <input type="file" id="fl" accept=".xlsx,.xls,.csv" onchange="onFile(this.files[0])"><div id="mapbox"></div>`;
+ h+='</div>';
  if(S.unm.length){
   h+=`<div class="card"><div class="ct">카드 구분값이 어느 직원 것인지 정해 주세요</div><div class="small mut" style="margin-bottom:8px">한 번만 정해 두면 다음 달부터는 자동으로 연결됩니다.</div>`;
-  for(const u of S.unm)h+=`<div class="row" style="margin-bottom:6px"><div><b>${esc(u.key||'(비어 있음)')}</b> <span class="mut small">${u.n}건 · ${esc(u.sample||'')}</span></div><div><select id="um_${esc(u.key)}"><option value="">직원 선택</option>${S.roster.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><button class="fix pri sm" data-k="${esc(u.key)}" onclick="setOwner(this)">지정</button></div>`;
+  for(const u of S.unm)h+=`<div class="row" style="margin-bottom:6px"><div><b>${esc(u.key||'(비어 있음)')}</b> <span class="mut small">${esc(u.company||'')} · ${u.n}건 · ${esc(u.sample||'')}</span></div><div><select id="um_${esc(u.key)}"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}${r.company?' ('+esc(r.company)+')':''}</option>`).join('')}</select></div><button class="fix pri sm" data-k="${esc(u.key)}" onclick="setOwner(this)">지정</button></div>`;
   h+='</div>'}
- const my=S.my||{},stt=my.state||'auto';
- const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':my.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(my)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(my)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
- h+=`<div class="card"><div class="ct">2. ${+S.month.slice(5)}월 마감</div><div style="margin-bottom:10px">${stTxt}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${stt!=='locked'?'<button class="bad" onclick="setMonthState(\'locked\')">지금 마감</button>':''}${(stt==='locked'||(stt==='auto'&&my.locked))?'<button onclick="setMonthState(\'open\')">다시 열기</button>':''}${stt!=='auto'?'<button onclick="setMonthState(\'auto\')">자동 규칙으로 되돌리기</button>':''}</div></div>`;
- h+=`<div class="card"><div class="ct">3. 작성 현황 · ${+S.month.slice(5)}월</div>`;
+ if(co){const mi=S.mi||{},stt=mi.state||'auto';
+  const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':mi.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(mi)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(mi)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
+  h+=`<div class="card"><div class="ct">2. ${esc(co)} · ${+S.month.slice(5)}월 마감</div><div style="margin-bottom:10px">${stTxt}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${stt!=='locked'?'<button class="bad" onclick="setMonthState(\'locked\')">지금 마감</button>':''}${(stt==='locked'||(stt==='auto'&&mi.locked))?'<button onclick="setMonthState(\'open\')">다시 열기</button>':''}${stt!=='auto'?'<button onclick="setMonthState(\'auto\')">자동 규칙으로 되돌리기</button>':''}</div></div>`}
+ h+=`<div class="card"><div class="ct">3. 작성 현황 · ${co?esc(co)+' · ':''}${+S.month.slice(5)}월</div>`;
  if(!ov.length)h+='<div class="mut small">올라온 카드사 내역이 없습니다.</div>';
- else{h+=`<table><tr><th>직원</th><th>작성</th><th></th></tr>`;
+ else{h+=`<table><tr>${gl&&!co?'<th>회사</th>':''}<th>직원</th><th>작성</th><th></th></tr>`;
   for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
-   h+=`<tr><td>${esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
+   h+=`<tr>${gl&&!co?`<td>${esc(r.company)}</td>`:''}<td>${esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
   h+=`</table><div class="small mut" style="margin-top:8px">전체 ${done} / ${tot}건 작성</div>
   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="ok" onclick="exportAll('xlsx')">엑셀로 내려받기</button><button onclick="exportAll('csv')">CSV로 내려받기</button></div>`}
  h+='</div>';
- h+=`<div class="card"><div class="ct">직원·카드 설정</div><table><tr><th>직원</th><th>연결된 카드 구분값</th><th>경리</th></tr>`;
- for(const r of S.roster)h+=`<tr><td>${esc(r.name)}</td><td class="small">${r.keys.length?r.keys.map(esc).join(', '):'<span class="mut">-</span>'}</td><td><input type="checkbox" ${r.acct?'checked':''} style="width:auto;min-height:0" onchange="setAcct('${r.id}',this.checked)"></td></tr>`;
- h+=`</table><div class="row" style="margin-top:10px"><div><label class="l">카드 구분값 직접 추가 (끝 4자리 또는 이름)</label><input id="nk" placeholder="예: 1234"></div><div><label class="l">직원</label><select id="nu"><option value="">직원 선택</option>${S.roster.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><button class="fix" onclick="addOwner()">추가</button></div></div>`;
+ h+=`<div class="card"><div class="ct">직원 설정</div><div class="small mut" style="margin-bottom:8px">직원이 어느 회사 소속인지 지정해 두면 그 회사 경리가 올린 파일과 연결됩니다.${gl?'':' 소속이 비어 있는 직원은 우리 회사로 지정할 수 있습니다.'}</div><table><tr><th>직원</th><th>소속</th><th>카드 구분값</th><th>경리 권한</th></tr>`;
+ for(const r of S.roster){
+  const canCo=gl||r.company===''||r.company===S.me.scope;
+  const coSel=canCo?`<select style="min-width:96px" onchange="setPerson('${r.id}',this.value)"><option value="">미지정</option>${(gl?COMPANIES:[S.me.scope]).map(c=>`<option value="${c}"${r.company===c?' selected':''}>${c}</option>`).join('')}</select>`:esc(r.company);
+  const acSel=gl?`<select style="min-width:96px" onchange="setAcct('${r.id}',this.value)"><option value=""${!r.acct?' selected':''}>없음</option><option value="*"${r.scope==='*'?' selected':''}>전체</option>${COMPANIES.map(c=>`<option value="${c}"${r.scope===c?' selected':''}>${c}</option>`).join('')}</select>`:(r.acct?esc(r.scope==='*'?'전체':r.scope):'-');
+  h+=`<tr><td>${esc(r.name)}</td><td>${coSel}</td><td class="small">${r.keys.length?r.keys.map(esc).join(', '):'<span class="mut">-</span>'}</td><td>${acSel}</td></tr>`}
+ h+=`</table><div class="row" style="margin-top:10px"><div><label class="l">카드 구분값 직접 추가 (끝 4자리 또는 이름)</label><input id="nk" placeholder="예: 1234"></div><div><label class="l">직원</label><select id="nu"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><button class="fix" onclick="addOwner()">추가</button></div></div>`;
  return h}
 async function onFile(f){
  if(!f)return;if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
@@ -267,29 +281,31 @@ async function uploadStmt(){
  const r=S.parsed;if(!r||!r.rows.length)return;
  const have=(S.ov||[]).reduce((a,x)=>a+x.total,0);
  if(have&&!confirm(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
- try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true});
+ if(!acctCo()){toast('회사를 먼저 선택해 주세요',true);return}
+ try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:isGlobal()?S.co:null});
   S.sheet=null;toast(`${res.rows}건을 올렸습니다`+(res.unmapped.length?` · 직원 지정이 필요한 카드 ${res.unmapped.length}개`:''));
   await loadAcct();render()}catch(e){toast(e.message||'올리기 실패',true)}}
 async function setMonthState(st){
  if(st==='locked'&&!confirm(`${+S.month.slice(5)}월을 지금 마감할까요? 직원은 이 달 기록을 수정·삭제할 수 없게 됩니다.`))return;
- try{await api('card_month_set',{p_month:S.month,p_state:st});toast(st==='locked'?'마감했습니다':st==='open'?'다시 열었습니다':'자동 규칙으로 되돌렸습니다');await refresh()}catch(e){toast(e.message,true)}}
+ try{await api('card_month_set',{p_month:S.month,p_state:st,p_company:isGlobal()?S.co:null});toast(st==='locked'?'마감했습니다':st==='open'?'다시 열었습니다':'자동 규칙으로 되돌렸습니다');await refresh()}catch(e){toast(e.message,true)}}
 async function setOwner(btn){const k=btn.dataset.k;const sel=document.getElementById('um_'+k);if(!sel||!sel.value){toast('직원을 선택해 주세요',true);return}
  try{await api('card_owner_set',{p_key:k,p_uid:sel.value});toast('지정했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
 async function addOwner(){const k=$('#nk').value.trim(),u=$('#nu').value;if(!k||!u){toast('구분값과 직원을 입력해 주세요',true);return}
  try{await api('card_owner_set',{p_key:keyNorm(k),p_uid:u});toast('추가했습니다');await loadAcct();render()}catch(e){toast(e.message,true)}}
-async function setAcct(id,on){try{await api('card_acct_set',{p_uid:id,p_on:on});toast(on?'경리 권한을 줬습니다':'경리 권한을 뺐습니다');await loadAcct();const me=await api('card_me');S.me=me;render()}catch(e){toast(e.message,true);await loadAcct();render()}}
+async function setAcct(id,v){try{await api('card_acct_set',{p_uid:id,p_on:!!v,p_company:v||'*'});toast(v?'경리 권한을 정했습니다':'경리 권한을 뺐습니다');S.me=await api('card_me');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
+async function setPerson(id,v){try{await api('card_person_set',{p_uid:id,p_company:v});toast('소속을 정했습니다');await loadAcct();render()}catch(e){toast(e.message,true);await loadAcct();render()}}
 async function exportAll(kind){
- try{const rows=await api('card_export',{p_month:S.month});
-  const head=['성명','사용일','가맹점','금액','사용목적','비고','구분'];
-  const line=r=>[r.name,r.d,r.merchant,r.amount,r.match==='cancel'?'':r.purpose,r.memo,(MATCH[r.match]||[''])[0]];
+ try{const rows=await api('card_export',{p_month:S.month,p_company:isGlobal()?(S.co||null):null});
+  const head=['회사','성명','사용일','가맹점','금액','사용목적','비고','구분'];
+  const line=r=>[r.company,r.name,r.d,r.merchant,r.amount,r.match==='cancel'?'':r.purpose,r.memo,(MATCH[r.match]||[''])[0]];
   const all=[head,...rows.map(line)];
-  if(kind==='csv'){download(`카드사용내역_${S.month}.csv`,new Blob([csvText(all)],{type:'text/csv;charset=utf-8'}));return}
+  if(kind==='csv'){download(`카드사용내역_${acctCo()||'전체'}_${S.month}.csv`,new Blob([csvText(all)],{type:'text/csv;charset=utf-8'}));return}
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(all),'전체');
   const by={};for(const r of rows)(by[r.name]=by[r.name]||[]).push(r);
   const used=new Set(['전체']);
   for(const n of Object.keys(by)){let nm=n.replace(/[\\\/?*\[\]:]/g,'').slice(0,28)||'직원';let t=nm,i=2;while(used.has(t))t=nm+(i++);used.add(t);
    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([head,...by[n].map(line)]),t)}
-  XLSX.writeFile(wb,`카드사용내역_${S.month}.xlsx`)}
+  XLSX.writeFile(wb,`카드사용내역_${acctCo()||'전체'}_${S.month}.xlsx`)}
  catch(e){toast(e.message||'내려받기 실패',true)}}
 
 /* ===== 화면 ===== */
@@ -319,7 +335,7 @@ async function boot(){
   let me;try{me=await api('card_me')}catch(e){
    authCard(`<div class="bold" style="margin-bottom:6px">이 계정은 사용할 수 없습니다</div><div class="small mut" style="margin-bottom:12px">${esc(e.message||'')}</div><button onclick="doLogout()">다른 계정으로 로그인</button>`);return}
   S.me=me;S.month=S.month||curMonth();
-  try{const t=sessionStorage.getItem('card_tab');if(t==='acct'&&me.acct)S.tab='acct'}catch(e){}
+  try{const t=sessionStorage.getItem('card_tab');if(t==='acct'&&me.acct)S.tab='acct';S.co=sessionStorage.getItem('card_co')||''}catch(e){}
   await loadMy();await loadPrev();if(S.tab==='acct')await loadAcct();render()
  }catch(e){authCard(`<div class="bold" style="margin-bottom:6px">연결하지 못했습니다</div><div class="small mut" style="margin-bottom:12px">${esc((e&&e.message)||'')}</div><button onclick="boot()">다시 시도</button> <button onclick="doLogout()">로그아웃</button>`)}}
 boot();
