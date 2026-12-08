@@ -95,6 +95,7 @@ const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}
 
 /* ===== 중국어 모드 ===== */
 const ZH={
+'중국어 번역 칸 추가':'添加中文翻译列','저장하고 내려받기':'保存并下载','그대로 내려받기':'直接下载','중국어 번역이 없는 메모 #개':'有#条备注缺少中文翻译','아래 메모의 중국어를 입력하면 저장되어 다음부터 자동으로 들어갑니다. 비워 두면 한국어 그대로 들어갑니다.':'输入下列备注的中文后将被保存，之后会自动填入。留空则保持韩文原文。','번역 저장에 실패했습니다. 이번 파일에는 반영됩니다':'翻译保存失败，本次文件仍会使用。',
 '· 앱 직접 기록 전체 #건':'· 应用直接记录共#笔',
 '직원별 현황 · #월':'员工情况 · #月','직원별 현황 · @ · #월':'员工情况 · @ · #月','은 카드사 파일에 올라온 결제이고,':'是卡文件中的消费，','은 직원이 앱에 직접 적은 건입니다. 직접 기록은 카드사 내역과 날짜·금액이 맞으면 자동으로 연결되어 메모가 채워집니다.':'是员工在应用中直接填写的记录。直接记录与卡明细的日期、金额一致时会自动关联并填入备注。',
 '직원별 현황':'员工情况','카드사 내역 메모 작성':'卡明细备注填写','앱 직접 기록':'应用直接记录','카드사 내역 없음':'无卡明细','카드 일치 #건':'与卡一致 #笔','기록 없음':'无记录','카드사 내역':'卡明细','아직 올라온 카드사 내역도, 직원이 직접 적은 기록도 없습니다.':'尚无上传的卡明细，也没有员工直接记录。','카드사 내역 전체 # / #건 메모 작성':'卡明细共 # / #笔已填备注',
@@ -577,6 +578,12 @@ async function patchXlsx(u8,edits){
   while(cell.firstChild)cell.removeChild(cell.firstChild);
   cell.setAttribute('t','inlineStr');
   const is=doc.createElementNS(ns,'is'),t=doc.createElementNS(ns,'t');t.setAttribute('xml:space','preserve');t.textContent=ed.txt;is.appendChild(t);cell.appendChild(is)}
+ /* 새 칸이 기존 범위 밖이면 <dimension> 도 넓힌다 (다른 프로그램이 새 칸을 놓치지 않게) */
+ try{const dm=doc.getElementsByTagNameNS(ns,'dimension')[0];if(dm){const rf=dm.getAttribute('ref')||'';const mm=rf.match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);
+  if(mm){const cn=t=>t.split('').reduce((q,ch)=>q*26+ch.charCodeAt(0)-64,0)-1,cname=n=>{let r='';n++;while(n>0){const m=(n-1)%26;r=String.fromCharCode(65+m)+r;n=Math.floor((n-1)/26)}return r};
+   const c1=cn(mm[1]),r1=+mm[2],c2=mm[3]?cn(mm[3]):c1,r2=mm[4]?+mm[4]:r1;
+   const mc=Math.max(c2,...edits.map(e=>e.c)),mr=Math.max(r2,...edits.map(e=>e.r+1));
+   dm.setAttribute('ref',cname(c1)+r1+':'+cname(mc)+mr)}}}catch(e){}
  zip.file(path,'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(doc.documentElement));
  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',compression:'DEFLATE'})}
 /* .xls(BIFF8) 원본에서 지정한 칸의 글자만 바꾼다. 서식·열 너비 등은 바이트 그대로. 실패하면 throw */
@@ -647,8 +654,38 @@ function patchXls(u8,edits){
  return XLSX.CFB.write(cfb,{fileType:'cfb'})}
 
 function getFmt(){try{return localStorage.getItem('card_fmt2')||'memo'}catch(e){return 'memo'}}
-function fmtSel(){const f=getFmt();return `<select onchange="setFmt(this.value)" style="width:auto"><option value="memo"${f==='memo'?' selected':''}>메모 칸: 비고만</option><option value="both"${f==='both'?' selected':''}>메모 칸: 용도 / 비고</option><option value="purpose"${f==='purpose'?' selected':''}>메모 칸: 용도만</option></select>`}
+function fmtSel(){const f=getFmt();return `<select onchange="setFmt(this.value)" style="width:auto"><option value="memo"${f==='memo'?' selected':''}>메모 칸: 비고만</option><option value="both"${f==='both'?' selected':''}>메모 칸: 용도 / 비고</option><option value="purpose"${f==='purpose'?' selected':''}>메모 칸: 용도만</option></select><label class="small" style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" style="width:auto;min-height:0" ${getZh()?'checked':''} onchange="setZhOpt(this.checked)">중국어 번역 칸 추가</label>`}
 function setFmt(v){try{localStorage.setItem('card_fmt2',v)}catch(e){}}
+/* ===== 메모 중국어 번역 (엑셀 내려받기용) ===== */
+const nk=t=>String(t||'').trim().replace(/\s+/g,' ').toLowerCase();
+function zhGuess(k){let m;
+ if(m=k.match(/^(\d+)\s*(?:명|인)(?:\s*(식사))?$/))return m[2]?m[1]+'人用餐':m[1]+'人';
+ if(m=k.match(/^(?:식비|식대)\s*[\/ ]?\s*(\d+)\s*(?:명|인)$/))return '餐费 '+m[1]+'人';
+ if(m=k.match(/^(?:간식비|간식대)\s*[\/ ]?\s*(\d+)\s*(?:명|인)$/))return '零食费 '+m[1]+'人';
+ if(m=k.match(/^(\d+)\s*(?:명|인)\s*(?:식비|식대)$/))return m[1]+'人餐费';
+ return ''}
+function getZh(){try{return localStorage.getItem('card_zh')!=='0'}catch(e){return true}}
+function setZhOpt(v){try{localStorage.setItem('card_zh',v?'1':'0')}catch(e){}}
+function askTr(items){return new Promise(res=>{
+ const old=document.getElementById('trmodal');if(old)old.remove();
+ const d=document.createElement('div');d.id='trmodal';d.className='sheet-bg';
+ d.innerHTML=`<div class="sheet"><div class="sh-t"><span>중국어 번역이 없는 메모 ${items.length}개</span></div><div class="small mut" style="margin-bottom:10px">아래 메모의 중국어를 입력하면 저장되어 다음부터 자동으로 들어갑니다. 비워 두면 한국어 그대로 들어갑니다.</div>${items.map((x,i)=>`<div style="margin-bottom:8px"><label class="l">${esc(x.ko)}</label><input data-i="${i}" placeholder="中文"></div>`).join('')}<div class="sh-b"><button class="pri" id="tr_ok">저장하고 내려받기</button><button id="tr_skip">그대로 내려받기</button><button id="tr_no">취소</button></div></div>`;
+ document.body.appendChild(d);applyLang();
+ const fin=v=>{d.remove();res(v)};
+ document.getElementById('tr_ok').onclick=()=>{const o={};d.querySelectorAll('input[data-i]').forEach(el=>{const v=el.value.trim();if(v)o[items[+el.dataset.i].key]=v});fin(o)};
+ document.getElementById('tr_skip').onclick=()=>fin({});
+ document.getElementById('tr_no').onclick=()=>fin(null)})}
+/* 메모(용도/비고) 문구들을 중국어로. 저장된 번역 → 규칙 → 직접 입력 순. 취소하면 null */
+async function zhMapFor(parts){
+ const orig={};for(const t of parts){const k=nk(t);if(k&&!orig[k])orig[k]=String(t).trim()}
+ const keys=Object.keys(orig);let db={};
+ try{db=(await api('card_tr_get',{p_list:keys}))||{}}catch(e){}
+ const map={},missing=[];
+ for(const k of keys){const v=db[k]||zhGuess(k);if(v)map[k]=v;else missing.push({key:k,ko:orig[k]})}
+ if(missing.length){const r=await askTr(missing);if(r===null)return null;
+  const keep=Object.keys(r);if(keep.length){try{await api('card_tr_set',{p_map:r})}catch(e){toast('번역 저장에 실패했습니다. 이번 파일에는 반영됩니다',true)}}
+  for(const k of keep)map[k]=r[k]}
+ return map}
 async function exportOrig(){
  try{if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
   const co=acctCo();if(!co){toast('회사를 먼저 선택해 주세요',true);return}
@@ -657,7 +694,16 @@ async function exportOrig(){
   const cols=src.cols||{},meta=src.meta||{},off=meta.off||[0,0],base=(src.fname||'카드내역').replace(/\.[^.]+$/,'');
   let nc=cols.n>=0?cols.n:-1;const edits=[];
   if(nc<0){nc=Math.max(...src.aoa.map(r=>r.length));edits.push({r:src.hdr,c:nc,txt:'메모'})}
-  for(const r of src.rows){const fm=getFmt();const txt=fm==='purpose'?r.purpose:fm==='memo'?(r.memo||r.purpose):(r.purpose?(r.purpose+(r.memo?' / '+r.memo:'')):'');if(txt&&r.row!=null)edits.push({r:r.row,c:nc,txt})}
+  const fm=getFmt();const zhOn=getZh();const zrows=[];
+  const parts=(r)=>fm==='purpose'?[r.purpose]:fm==='memo'?[r.memo||r.purpose]:(r.purpose?(r.memo?[r.purpose,r.memo]:[r.purpose]):[]);
+  for(const r of src.rows){const ps=parts(r).filter(Boolean);const txt=fm==='both'?ps.join(' / '):(ps[0]||'');if(txt&&r.row!=null){edits.push({r:r.row,c:nc,txt});if(zhOn)zrows.push({r:r.row,ps,fm})}}
+  if(zhOn&&zrows.length){
+   const zm=await zhMapFor(zrows.flatMap(z=>z.ps));if(zm===null)return;
+   const maxLen=Math.max(0,...src.aoa.map(r=>(r||[]).length));
+   const occ=c=>src.aoa.some(r=>String((r&&r[c])==null?'':r[c])!=='');
+   let nc2=nc+1;if(occ(nc2))nc2=Math.max(nc+1,maxLen);
+   edits.push({r:src.hdr,c:nc2,txt:'메모(中文)'});
+   for(const z of zrows){const t=z.ps.map(x=>zm[nk(x)]||x).join(' / ');edits.push({r:z.r,c:nc2,txt:t})}}
   const name=`${base}_${co}_${S.month}_용도기재`;
   const abs=edits.map(e=>({r:e.r+off[0],c:e.c+off[1],txt:e.txt}));
   if(src.b64&&meta.ext&&/^xlsx$/i.test(meta.ext)&&typeof JSZip!=='undefined'){
