@@ -95,6 +95,9 @@ const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}
 
 /* ===== 중국어 모드 ===== */
 const ZH={
+'· 앱 직접 기록 전체 #건':'· 应用直接记录共#笔',
+'직원별 현황 · #월':'员工情况 · #月','직원별 현황 · @ · #월':'员工情况 · @ · #月','은 카드사 파일에 올라온 결제이고,':'是卡文件中的消费，','은 직원이 앱에 직접 적은 건입니다. 직접 기록은 카드사 내역과 날짜·금액이 맞으면 자동으로 연결되어 메모가 채워집니다.':'是员工在应用中直接填写的记录。直接记录与卡明细的日期、金额一致时会自动关联并填入备注。',
+'직원별 현황':'员工情况','카드사 내역 메모 작성':'卡明细备注填写','앱 직접 기록':'应用直接记录','카드사 내역 없음':'无卡明细','카드 일치 #건':'与卡一致 #笔','기록 없음':'无记录','카드사 내역':'卡明细','아직 올라온 카드사 내역도, 직원이 직접 적은 기록도 없습니다.':'尚无上传的卡明细，也没有员工直接记录。','카드사 내역 전체 # / #건 메모 작성':'卡明细共 # / #笔已填备注',
 '작성 현황':'填写情况','카드사 파일 올리기':'上传卡文件','카드 지정':'指定卡','전체 작성률':'整体填写率','메모 미작성':'备注未填写','카드 지정 필요':'需指定卡','지정하러 가기':'去指定','#개':'#个','없음':'无','지정이 필요한 카드가 없습니다. 카드사 파일을 올렸을 때 직원과 연결되지 않은 카드가 있으면 여기에 나타납니다.':'没有需要指定的卡。上传卡文件后，未关联到员工的卡会显示在这里。',
 '결제 카드 (한 번 고르면 계속 이 카드로 기록됩니다)':'支付卡（选择一次后会一直用此卡记录）','결제 카드:':'支付卡：','내 카드 #':'我的卡 #',
 '결제 기록하기':'记录消费','+ 결제 기록하기':'+ 记录消费','엑셀 올리기':'上传Excel','저장하고 계속 입력':'保存并继续录入','#건 중 #건 작성됨':'#笔中已填写#笔','카드 내역':'卡明细',
@@ -412,20 +415,24 @@ function renderAcct(){
   const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':mi.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(mi)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(mi)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
   h+=`<div class="card"><div class="ct">${esc(co)} · ${+S.month.slice(5)}월 마감</div><div style="margin-bottom:10px">${stTxt}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${stt!=='locked'?'<button class="bad" onclick="setMonthState(\'locked\')">지금 마감</button>':''}${(stt==='locked'||(stt==='auto'&&mi.locked))?'<button onclick="setMonthState(\'open\')">다시 열기</button>':''}${stt!=='auto'?'<button onclick="setMonthState(\'auto\')">자동 규칙으로 되돌리기</button>':''}</div></div>`}
  return h})();
- const A_es=(()=>{let h='';
-if((S.es||[]).length){const ng=gl&&!co,tn=S.es.reduce((a,x)=>a+x.n,0);
-  h+=`<div class="card"><div class="ct">앱 기록 현황 · ${co?esc(co)+' · ':''}${+S.month.slice(5)}월</div><div class="small mut" style="margin-bottom:8px">직원이 앱에 직접 기록한 사용내역입니다. 카드사 파일을 올리기 전에도 볼 수 있습니다.</div><table><tr>${ng?'<th>회사</th>':''}<th>직원</th><th>기록</th><th>금액</th><th>카드 대조</th><th>최근 기록</th></tr>`;
-  for(const x of S.es){const lt=x.last?new Date(x.last).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'}):'-';
-   h+=`<tr>${ng?`<td>${esc(x.company)}</td>`:''}<td><button class="sm" onclick="openUser('${x.user_id}')">${esc(x.name)} ▸</button></td><td>${x.n?x.n+'건':'<span class="chip c-warn">기록 없음</span>'}</td><td>${x.n?won(x.amount)+'원':'-'}</td><td>${x.n?`${x.linked}건`:'-'}</td><td class="small mut">${x.n?lt:'-'}</td></tr>`}
-  h+=`</table><div class="small mut" style="margin-top:8px">전체 ${tn}건 기록 · 카드 대조는 카드사 내역과 날짜·금액이 맞은 건수입니다.</div></div>`}
- return h})();
  const A_st=(()=>{let h='';
- h+=`<div class="card"><div class="ct">작성 현황 · ${co?esc(co)+' · ':''}${+S.month.slice(5)}월</div>`;
- if(!ov.length)h+='<div class="mut small">올라온 카드사 내역이 없습니다.</div>';
- else{h+=`<table><tr>${gl&&!co?'<th>회사</th>':''}<th>직원</th><th>작성</th><th></th></tr>`;
-  for(const r of ov){const pct=r.total?Math.round(r.done/r.total*100):100;
-   h+=`<tr>${gl&&!co?`<td>${esc(r.company)}</td>`:''}<td>${r.user_id?`<button class="sm" onclick="openUser('${r.user_id}')">${esc(r.name)} ▸</button>`:r.label?`<button class="sm" data-n="${esc(r.label)}" onclick="openLabel(this.dataset.n)">${r.company?esc(r.company)+' &gt; ':''}${esc(r.name)} ▸</button>`:esc(r.name)}</td><td>${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}</td><td style="width:34%"><div class="bar"><i style="width:${pct}%"></i></div></td></tr>`}
-  h+=`</table><div class="small mut" style="margin-top:8px">전체 ${done} / ${tot}건 작성</div>
+ const em={};for(const x of (S.es||[]))em[x.user_id]=x;const seen=new Set();
+ const rows=[];for(const r of ov){if(r.user_id)seen.add(r.user_id);rows.push({r,x:r.user_id?em[r.user_id]:null})}
+ for(const x of (S.es||[]))if(!seen.has(x.user_id))rows.push({r:null,x});
+ const ng=gl&&!co;
+ h+=`<div class="card"><div class="ct">직원별 현황 · ${co?esc(co)+' · ':''}${+S.month.slice(5)}월</div>`;
+ if(!rows.length)h+='<div class="mut small">아직 올라온 카드사 내역도, 직원이 직접 적은 기록도 없습니다.</div>';
+ else{h+=`<div class="small mut" style="margin-bottom:8px"><b>카드사 내역</b>은 카드사 파일에 올라온 결제이고, <b>앱 직접 기록</b>은 직원이 앱에 직접 적은 건입니다. 직접 기록은 카드사 내역과 날짜·금액이 맞으면 자동으로 연결되어 메모가 채워집니다.</div><div style="overflow-x:auto"><table><tr>${ng?'<th>회사</th>':''}<th>직원</th><th>카드사 내역 메모 작성</th><th></th><th>앱 직접 기록</th><th>최근 기록</th></tr>`;
+  for(const {r,x} of rows){
+   const nm=r?r.name:x.name,cmp=r?r.company:x.company;
+   const who=r&&r.user_id||(!r&&x)?`<button class="sm" onclick="openUser('${r?r.user_id:x.user_id}')">${esc(nm)} ▸</button>`:r&&r.label?`<button class="sm" data-n="${esc(r.label)}" onclick="openLabel(this.dataset.n)">${r.company?esc(r.company)+' &gt; ':''}${esc(r.name)} ▸</button>`:esc(nm);
+   let c1,c2;
+   if(r){const pct=r.total?Math.round(r.done/r.total*100):100;c1=`${r.done} / ${r.total}건${r.total-r.done?` <span class="chip c-warn">미작성 ${r.total-r.done}</span>`:' <span class="chip c-ok">완료</span>'}`;c2=`<div class="bar"><i style="width:${pct}%"></i></div>`}
+   else{c1='<span class="mut small">카드사 내역 없음</span>';c2=''}
+   const lt=x&&x.last?new Date(x.last).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'}):'-';
+   const c3=x?(x.n?`${x.n}건 · ${won(x.amount)}원${r?` <span class="mut small">· 카드 일치 ${x.linked}건</span>`:''}`:'<span class="chip c-gray">기록 없음</span>'):'<span class="mut">-</span>';
+   h+=`<tr>${ng?`<td>${esc(cmp||'')}</td>`:''}<td>${who}</td><td>${c1}</td><td style="width:20%">${c2}</td><td>${c3}</td><td class="small mut">${x&&x.n?lt:'-'}</td></tr>`}
+  h+=`</table></div><div class="small mut" style="margin-top:8px">카드사 내역 전체 ${done} / ${tot}건 메모 작성${(S.es||[]).length?` · 앱 직접 기록 전체 ${(S.es||[]).reduce((q,x)=>q+x.n,0)}건`:''}</div>
   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?'<button class="ok" onclick="exportOrig()">카드사 원본 파일에 메모 채워서 받기</button>'+fmtSel()+'':''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 직원이 쓴 비고를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)</div>':''}`}
  h+='</div>';
  return h})();
@@ -458,7 +465,7 @@ if((S.es||[]).length){const ng=gl&&!co,tn=S.es.reduce((a,x)=>a+x.n,0);
  else if(sec==='unm')body=nu?A_unm:`<div class="card"><div class="ct">카드 지정</div><div class="mut small">지정이 필요한 카드가 없습니다. 카드사 파일을 올렸을 때 직원과 연결되지 않은 카드가 있으면 여기에 나타납니다.</div></div>`;
  else if(sec==='lock')body=A_lock||`<div class="box warn">위에서 회사를 먼저 선택해 주세요.</div>`;
  else if(sec==='staff')body=A_staff;
- else body=A_sum+A_st+A_det+A_es;
+ else body=A_sum+A_st+A_det;
  return `<div class="acl">${nav}<div class="abody">${h}${body}</div></div>`}
 async function onFile(f){
  if(!f)return;if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
