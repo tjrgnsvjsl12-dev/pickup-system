@@ -59,11 +59,12 @@ body .zhonly{display:none}body.zh .zhonly{display:block}
 .sh-t{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;margin-bottom:12px}.sh-b{display:flex;gap:8px;margin-top:14px}.sh-b button{flex:1;min-height:48px}
 @media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:20px}}
 .item.need{border-width:1.5px;border-color:#f4b74c}
-.acctmode{background:#f2f7f4}.acctmode .card{border-radius:18px;border-color:#dfe8e3;box-shadow:none}.acctmode header{background:transparent;border-bottom:0}
+.acctmode{background:#f2f7f4}.acctmode button.pri,.acctmode .actrow .big{background:#0b6b45;border-color:#0b6b45;color:#fff}.acctmode button.pri:hover{background:#095a3a}.acctmode .card{border-radius:18px;border-color:#dfe8e3;box-shadow:none}.acctmode header{background:transparent;border-bottom:0}
+.anav-t{padding:0 0 10px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.2)}.anav .tomy{background:#fff;color:#0b6b45;font-weight:700;justify-content:center;width:100%}.anav .tomy:hover{background:#eaf5ee}
 .wide{max-width:1240px}.anav{min-height:calc(100vh - 120px);border-radius:20px;padding:16px 12px}.anav-b{color:#fff;font-size:18px;font-weight:700;padding:4px 10px 16px}.anav-f{margin-top:auto;padding:14px 6px 4px;color:#d6efe2;display:flex;flex-direction:column;gap:8px}.anav-f button{background:rgba(255,255,255,.12);justify-content:center}.anav-f .small{padding:0 6px}
 .ahead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:16px}.atitle{font-size:24px;font-weight:700;flex:1 1 auto;min-width:200px}.atools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.atools .mbar{margin:0}.atools .mbar select,.atools .cosel{width:auto;min-width:120px;font-weight:600}.ahead .exp{border-radius:24px;padding:10px 20px;min-height:44px;font-weight:700}
 .erows{display:flex;flex-direction:column}.erow{display:grid;grid-template-columns:150px minmax(110px,1fr) 170px minmax(170px,1.1fr) 64px;gap:10px 14px;align-items:center;padding:12px 0;border-top:1px solid #e6eee9;font-size:14px}.erow.eh{border-top:0;padding:4px 0;font-size:12px;color:var(--mut);font-weight:600}
-@media(max-width:760px){.anav{min-height:0;flex-direction:row;align-items:center;padding:8px;border-radius:14px}.anav-b{display:none}.anav-f{margin-top:0;padding:0;flex-direction:row;flex:none}.anav-f .small{display:none}.anav button{white-space:nowrap}.atitle{font-size:20px}}
+@media(max-width:760px){.anav-t{padding:0;margin:0;border:0;flex:none}.anav .tomy{width:auto}.anav{min-height:0;flex-direction:row;align-items:center;padding:8px;border-radius:14px}.anav-b{display:none}.anav-f{margin-top:0;padding:0;flex-direction:row;flex:none}.anav-f .small{display:none}.anav button{white-space:nowrap}.atitle{font-size:20px}}
 @media(max-width:900px){.erow{grid-template-columns:1fr 1fr}.erow.eh{display:none}.erow .bar{grid-column:1/-1}}
 .wide{max-width:1180px}.acl{display:flex;gap:18px;align-items:flex-start}.abody{flex:1;min-width:0}
 .anav{width:210px;flex:none;background:#0b6b45;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:70px}
@@ -101,7 +102,7 @@ const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}
 
 /* ===== 중국어 모드 ===== */
 const ZH={
-'독촉 문구 복사':'复制催办文案','미작성 독촉 문구 복사':'复制未填写催办文案','미작성 #건':'未填写 #条','· 직원 메모 마감 #월 #일 (D-#)':'· 员工备注截止 #月#日 (D-#)','카드사 내역은 카드사 파일의 결제, 앱 직접 기록은 직원이 앱에 직접 적은 건입니다. 날짜·금액이 맞으면 자동으로 연결됩니다.':'卡明细是卡文件中的消费，应用直接记录是员工在应用中直接填写的记录。日期、金额一致时会自动关联。','법인카드 · 경리':'公司信用卡 · 会计','내 기록으로':'返回我的记录','원본 파일에 메모 채워서 받기':'下载已填备注的原始文件','전체 회사':'全部公司',
+'← 내 기록으로':'← 返回我的记录','경리 · 취합 화면으로':'前往会计 · 汇总','#년 #월 · 내 기록':'#年#月 · 我的记录','독촉 문구 복사':'复制催办文案','미작성 독촉 문구 복사':'复制未填写催办文案','미작성 #건':'未填写 #条','· 직원 메모 마감 #월 #일 (D-#)':'· 员工备注截止 #月#日 (D-#)','카드사 내역은 카드사 파일의 결제, 앱 직접 기록은 직원이 앱에 직접 적은 건입니다. 날짜·금액이 맞으면 자동으로 연결됩니다.':'卡明细是卡文件中的消费，应用直接记录是员工在应用中直接填写的记录。日期、金额一致时会自动关联。','법인카드 · 경리':'公司信用卡 · 会计','내 기록으로':'返回我的记录','원본 파일에 메모 채워서 받기':'下载已填备注的原始文件','전체 회사':'全部公司',
 '카드 추가':'添加卡','지정된 카드':'已指定的卡','지정된 카드가 없습니다.':'暂无已指定的卡。','카드 끝 4자리(또는 이름)를 직원에게 연결하거나, 공용카드·하이패스처럼 이름으로 등록합니다. 카드사 엑셀을 올리기 전에도 미리 등록할 수 있습니다.':'将卡号末4位（或名称）关联到员工，或以名称（如公用卡、ETC卡）登记。上传卡文件之前也可以提前登记。',
 '중국어 번역 칸 추가':'添加中文翻译列','저장하고 내려받기':'保存并下载','그대로 내려받기':'直接下载','중국어 번역이 없는 메모 #개':'有#条备注缺少中文翻译','아래 메모의 중국어를 입력하면 저장되어 다음부터 자동으로 들어갑니다. 비워 두면 한국어 그대로 들어갑니다.':'输入下列备注的中文后将被保存，之后会自动填入。留空则保持韩文原文。','번역 저장에 실패했습니다. 이번 파일에는 반영됩니다':'翻译保存失败，本次文件仍会使用。',
 '· 앱 직접 기록 전체 #건':'· 应用直接记录共#笔',
@@ -486,7 +487,7 @@ function renderAcct(){
  const A_sum=ov.length?`<div class="sumrow"><div class="card sumc"><svg width="84" height="84" viewBox="0 0 96 96" role="img" aria-label="${pc}%"><circle cx="48" cy="48" r="38" fill="none" stroke="#e4ece7" stroke-width="12"/><circle cx="48" cy="48" r="38" fill="none" stroke="#0b6b45" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(239*pc/100).toFixed(1)} 239" transform="rotate(-90 48 48)"/><text x="48" y="55" text-anchor="middle" font-size="22" font-weight="700" fill="#101828">${pc}%</text></svg><div><div class="small mut">전체 작성률</div><div class="bold" style="font-size:19px">${done} / ${tot}건</div></div></div><div class="card sumc"><div><div class="small mut">메모 미작성</div><div class="big ${need?'w':'o'}">${need?need+'건':'없음'}</div></div></div><div class="card sumc"><div><div class="small mut">카드 지정 필요</div><div class="big${nu?'':' o'}">${nu?nu+'개':'없음'}</div>${nu?'<button class="sm" style="margin-top:4px" onclick="setSec(\'unm\')">지정하러 가기</button>':''}</div></div></div>`:'';
  const sec=S.sec||'status';
  const navs=[['status','작성 현황',0],['upload','카드사 파일 올리기',0],['unm','카드 지정',nu],['lock','월 마감',0],['staff','직원 설정',0]];
- const nav=`<nav class="anav"><div class="anav-b">법인카드 · 경리</div>${navs.map(([k,t,n])=>`<button class="${sec===k?'on':''}" onclick="setSec('${k}')">${t}${n?`<i class="nb">${n}</i>`:''}</button>`).join('')}<div class="anav-f"><button onclick="setTab('my')">내 기록으로</button><div class="small">${esc(S.me.name)} · ${isGlobal()?'전체':esc(scopesOf().join(', '))}</div></div></nav>`;
+ const nav=`<nav class="anav"><div class="anav-b">법인카드 · 경리</div><div class="anav-t"><button class="tomy" onclick="setTab('my')">← 내 기록으로</button></div>${navs.map(([k,t,n])=>`<button class="${sec===k?'on':''}" onclick="setSec('${k}')">${t}${n?`<i class="nb">${n}</i>`:''}</button>`).join('')}<div class="anav-f"><div class="small">${esc(S.me.name)} · ${isGlobal()?'전체':esc(scopesOf().join(', '))}</div></div></nav>`;
  let body='';
  if(sec==='upload')body=A_up;
  else if(sec==='unm')body=A_cards;
@@ -774,9 +775,9 @@ function render(){
  if(!S.me)return;
  $('#hd').style.display='';$('#who').textContent=S.me.name;$('#mon').value=S.month;
  const ac=S.tab==='acct'&&S.me.acct;let h='';
- if(!ac){h=monthBar();if(S.me.acct)h+=`<div class="tabs"><button class="${S.tab==='my'?'on':''}" onclick="setTab('my')">내 기록</button><button class="${S.tab==='acct'?'on':''}" onclick="setTab('acct')">경리 · 취합</button></div>`}
+ if(!ac){h=`<div class="ahead"><div class="atitle">${S.month.slice(0,4)}년 ${+S.month.slice(5)}월 · 내 기록</div><div class="atools">${monthBar()}${S.me.acct?`<button class="ok exp" onclick="setTab('acct')">경리 · 취합 화면으로</button>`:''}</div></div>`}
  h+=ac?renderAcct():renderMy();
- $('#main').innerHTML=h;$('#main').className=ac?'wide':'';document.body.classList.toggle('acctmode',ac);
+ $('#main').innerHTML=h;$('#main').className=ac?'wide':'';document.body.classList.add('acctmode');
  if(S.tab==='acct'&&S.sheet)renderMap();applyLang()}
 async function setTab(t){S.tab=t;try{sessionStorage.setItem('card_tab',t)}catch(e){}if(t==='acct')await loadAcct().catch(e=>toast(e.message,true));render()}
 document.addEventListener('change',e=>{
