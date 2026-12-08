@@ -59,6 +59,7 @@ body .zhonly{display:none}body.zh .zhonly{display:block}
 .sh-t{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;margin-bottom:12px}.sh-b{display:flex;gap:8px;margin-top:14px}.sh-b button{flex:1;min-height:48px}
 @media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:20px}}
 .item.need{border-width:1.5px;border-color:#f4b74c}
+.pre button.cardchip{min-height:40px;padding:6px 14px;border-radius:20px;font-size:14px}.pre button.cardchip.on{background:var(--pri);border-color:var(--pri);color:#fff}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -83,10 +84,11 @@ const won=n=>Number(n).toLocaleString('ko-KR');
 const PRESETS=['식대','주유','주차','통행료','접대','교통','소모품','기타'];
 const MATCH={exact:['자동 일치','c-ok'],near:['자동 일치(날짜 다름)','c-ok'],manual:['직접 작성','c-pri'],none:['작성 필요','c-warn'],cancel:['취소','c-gray']};
 const COMPANIES=['CH','성신','에잇싱크','부강'];
-const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}catch(e){}return /^zh/i.test(navigator.language||'')?'zh':'ko'})(),detail:null,co:'',mi:null,me:null,month:'',tab:'my',my:null,prev:null,ov:null,unm:[],roster:[],editId:null,form:false,upOpen:false,sheet:null,fileName:'',hdr:0,cols:{d:-1,a:-1,m:-1,k:-1}};
+const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}catch(e){}return /^zh/i.test(navigator.language||'')?'zh':'ko'})(),detail:null,co:'',mi:null,me:null,month:'',tab:'my',my:null,prev:null,ov:null,unm:[],roster:[],editId:null,form:false,cardSel:'',upOpen:false,sheet:null,fileName:'',hdr:0,cols:{d:-1,a:-1,m:-1,k:-1}};
 
 /* ===== 중국어 모드 ===== */
 const ZH={
+'결제 카드 (한 번 고르면 계속 이 카드로 기록됩니다)':'支付卡（选择一次后会一直用此卡记录）','결제 카드:':'支付卡：','내 카드 #':'我的卡 #',
 '결제 기록하기':'记录消费','+ 결제 기록하기':'+ 记录消费','엑셀 올리기':'上传Excel','저장하고 계속 입력':'保存并继续录入','#건 중 #건 작성됨':'#笔中已填写#笔','카드 내역':'卡明细',
 '법인카드 기록':'公司信用卡记录','로그인':'登录','로그아웃':'退出登录','로그인에 실패했습니다':'登录失败',
 '픽업매니저·오더 프로그램과 같은 계정으로 로그인합니다':'使用与取货管理、订单程序相同的账号登录',
@@ -257,6 +259,11 @@ async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await l
 
 /* ===== 내 기록 ===== */
 function ktag(s){const k=(s&&s.key)||'';return k&&!/^u-/.test(k)?`<span class="ktag">${esc(k)}</span>`:''}
+function myCards(){return (S.my&&S.my.cards)||[]}
+function pickKey(){const L=myCards();if(!L.length)return '';let v='';try{v=localStorage.getItem('card_pick_'+((S.me&&S.me.id)||''))||''}catch(e){}return L.some(c=>c.key===v)?v:L[0].key}
+function cardLbl(c){return c.shared?`${esc(c.company)} &gt; ${esc(c.name)}`:'내 카드 '+esc(c.key)}
+function cardTag(k){if(!k)return '';const c=myCards().find(x=>x.key===k);return `<span class="ktag">${c&&c.shared?esc(c.name)+' ':''}${esc(k)}</span>`}
+function setCard(k){S.cardSel=k;try{localStorage.setItem('card_pick_'+((S.me&&S.me.id)||''),k)}catch(e){}document.querySelectorAll('.cardchip').forEach(b=>b.classList.toggle('on',b.dataset.k===k))}
 function mchip(s){return s.match==='none'&&resolved(s)?['엑셀 메모','c-ok']:(MATCH[s.match]||MATCH.none)}
 function resolved(s){return (s.purpose||s.epurpose||s.memo||s.ememo||s.cmemo||'').trim()}
 function dl(my){const p=String(my.deadline||'').split('-');return p.length===3?(+p[1]+'월 '+ +p[2]+'일'):''}
@@ -269,6 +276,9 @@ function renderMy(){
  else if(my.deadline)h+=`<div class="small mut" style="margin-bottom:8px">${+S.month.slice(5)}월 기록은 <b>${dl(my)}</b>까지 수정할 수 있고, 그 다음 날부터 잠깁니다.</div>`;
  const formOpen=!lk&&(S.form||!!ed);
  const sheetH=`<div class="sheet-bg" onclick="if(event.target===this)closeForm()"><div class="sheet" role="dialog"><div class="sh-t"><span>${ed?'기록 수정':'결제 기록하기'}</span><button class="ghost" onclick="closeForm()" aria-label="닫기">✕</button></div>
+ ${(()=>{const L=myCards();if(!L.length)return '';const cur=ed&&ed.key?ed.key:(S.cardSel&&L.some(c=>c.key===S.cardSel)?S.cardSel:pickKey());S.cardSel=cur;
+  return L.length>1?`<div style="margin-bottom:10px"><label class="l">결제 카드 (한 번 고르면 계속 이 카드로 기록됩니다)</label><div class="pre" style="margin-top:0">${L.map(c=>`<button type="button" class="cardchip${c.key===cur?' on':''}" data-k="${esc(c.key)}" onclick="setCard('${esc(c.key)}')">${cardLbl(c)}</button>`).join('')}</div></div>`
+   :`<div class="small mut" style="margin-bottom:10px"><span>결제 카드:</span> <b>${cardLbl(L[0])}</b></div>`})()}
  <div class="row"><div><label class="l">날짜</label><input id="f_d" type="date" value="${esc(ed?ed.d:today())}"></div>
  <div><label class="l">금액(원)</label><input id="f_a" inputmode="numeric" placeholder="예: 35000" value="${ed?esc(ed.amount):''}"></div></div>
  <div class="row" style="margin-top:8px"><div><label class="l">사용 목적 (선택)</label><input id="f_p" list="pl" placeholder="예: 식대, 주유, 주차" value="${esc(ed?ed.purpose:'')}"><datalist id="pl">${PRESETS.map(p=>`<option value="${p}">`).join('')}</datalist></div>
@@ -302,7 +312,7 @@ function renderMy(){
  h+=`<div class="card"><div class="ct">${+S.month.slice(5)}월 내 기록 (${my.entries.length}건 · ${won(my.entries.reduce((a,e)=>a+Number(e.amount),0))}원)</div>`;
  if(!my.entries.length)h+='<div class="mut small">아직 기록이 없습니다.</div>';
  for(const e of my.entries){
-  h+=`<div class="item"><div class="top"><span class="bold">${md(e.d)}</span><span class="bold">${won(e.amount)}원</span><span class="gr">${esc(e.purpose)}${e.memo?` <span class="mut small">· ${esc(e.memo)}</span>`:''}</span>${my.loaded?`<span class="chip ${e.linked?'c-ok':'c-gray'}">${e.linked?'카드 내역과 일치':'카드 내역 없음'}</span>`:''}
+  h+=`<div class="item"><div class="top"><span class="bold">${md(e.d)}</span><span class="bold">${won(e.amount)}원</span>${cardTag(e.key)}<span class="gr">${esc(e.purpose)}${e.memo?` <span class="mut small">· ${esc(e.memo)}</span>`:''}</span>${my.loaded?`<span class="chip ${e.linked?'c-ok':'c-gray'}">${e.linked?'카드 내역과 일치':'카드 내역 없음'}</span>`:''}
   ${lk?'':`<button class="sm" onclick="editEntry('${e.id}')">수정</button><button class="sm bad" onclick="delEntry('${e.id}')">삭제</button>`}</div></div>`}
  if(my.loaded&&orphan.length)h+=`<div class="small mut" style="margin-top:6px">‘카드 내역 없음’은 현금·개인카드이거나 금액·날짜가 다르게 적힌 기록입니다. 위 대조 목록에서 직접 연결할 수 있습니다.</div>`;
  h+='</div>';
@@ -311,19 +321,19 @@ function renderMy(){
 function monthList(){const n=new Date(),a=[];for(let i=0;i<18;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);a.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}if(!a.includes(S.month))a.push(S.month);return a.sort().reverse()}
 function monthBar(){const L=monthList(),i=L.indexOf(S.month);
  return `<div class="mbar"><button class="sm" ${i>=L.length-1?'disabled':''} onclick="gotoMonth('${L[i+1]||S.month}')">◀</button><select onchange="gotoMonth(this.value)">${L.map(m=>`<option value="${m}"${m===S.month?' selected':''}>${m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join('')}</select><button class="sm" ${i<=0?'disabled':''} onclick="gotoMonth('${L[i-1]||S.month}')">▶</button></div>`}
-function openForm(){S.form=true;S.editId=null;render();setTimeout(()=>{const a=$('#f_a');if(a)a.focus()},60)}
+function openForm(){S.form=true;S.editId=null;S.cardSel=pickKey();render();setTimeout(()=>{const a=$('#f_a');if(a)a.focus()},60)}
 function closeForm(){S.form=false;S.editId=null;render()}
 function toggleUp(){S.upOpen=!S.upOpen;render()}
 function setP(p){$('#f_p').value=p;$('#f_m').focus()}
 function gotoMonth(m){S.month=m;$('#mon').value=m;S.editId=null;S.form=false;S.detail=null;S.sheet=null;refresh()}
-function editEntry(id){S.editId=id;S.form=false;render()}
+function editEntry(id){S.editId=id;S.form=false;S.cardSel='';render()}
 function cancelEdit(){closeForm()}
 async function saveEntry(keep){
  const amount=parseAmount($('#f_a').value),d=$('#f_d').value,purpose=$('#f_p').value.trim(),memo=$('#f_m').value.trim();
  if(!d){toast('날짜를 입력해 주세요',true);return}
  if(!(amount>0)){toast('금액을 숫자로 입력해 주세요',true);return}
  if(!purpose&&!memo){toast('메모를 입력해 주세요 (예: 5명 식사)',true);return}
- try{await api('card_entry_save',{p:{id:S.editId||'',d,amount,purpose,memo}});
+ try{await api('card_entry_save',{p:{id:S.editId||'',d,amount,purpose,memo,key:(myCards().length?(S.cardSel||pickKey()):'')}});
   const m=d.slice(0,7);S.editId=null;S.form=!!keep;
   if(m!==S.month){S.month=m;$('#mon').value=m}
   toast('저장했습니다');await refresh();await loadPrev();render();
