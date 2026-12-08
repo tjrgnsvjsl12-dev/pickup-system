@@ -114,7 +114,7 @@ const ZH={
 '사용일':'日期','가맹점':'商户','금액':'金额','구분':'类别',
 '#월 내역으로 올리고 자동 취합':'作为#月明细上传并自动汇总',
 '카드 구분값이 어느 직원 것인지 정해 주세요':'请指定该卡标识对应的员工','한 번만 정해 두면 다음 달부터는 자동으로 연결됩니다.':'只需指定一次，下个月起将自动关联。',
-'@ · #건 ·':'@ · #笔 ·','(비어 있음)':'（空）','직원 선택':'选择员工','지정 해제':'取消指定','지정을 해제했습니다':'已取消指定','카드 #지정을 해제할까요? 내역과 이미 적은 메모는 그대로 남고, 다시 \'직원 미지정\' 상태가 됩니다.':'要取消卡#的指定吗？明细和已填写的备注会保留，并恢复为“未指定员工”状态。','회사 (이름 지정 시)':'公司（按名称指定时）','회사 선택':'选择公司','회사를 선택해 주세요':'请选择公司','또는 이름 입력 (예: 공용카드)':'或输入名称（例：公用卡）','또는 이름 직접 입력 (공용카드 등)':'或直接输入名称（公用卡等）','예: 공용카드':'例：公用卡','이름으로 지정했습니다':'已按名称指定','직원을 선택하거나 이름을 입력해 주세요':'请选择员工或输入名称','구분값과 직원(또는 이름)을 입력해 주세요':'请输入卡标识和员工（或名称）','이름으로 지정된 카드':'按名称指定的卡','직원을 선택해 다시 지정하면 그 직원 것으로 바뀝니다.':'重新选择员工后，将改为该员工的卡。','이름을 입력해 주세요':'请输入名称',
+'@ · #건 ·':'@ · #笔 ·','(비어 있음)':'（空）','직원 선택':'选择员工','앱 기록 현황':'应用记录情况','직원이 앱에 직접 기록한 사용내역입니다. 카드사 파일을 올리기 전에도 볼 수 있습니다.':'员工在应用中直接记录的消费明细。即使尚未上传发卡行文件也可查看。','기록 없음':'无记录','카드 대조':'卡片核对','최근 기록':'最近记录','기록':'记录','전체 #건 기록 · 카드 대조는 카드사 내역과 날짜·금액이 맞은 건수입니다.':'共#笔记录 · 卡片核对为与发卡行明细日期·金额一致的笔数。','지정 해제':'取消指定','지정을 해제했습니다':'已取消指定','카드 #지정을 해제할까요? 내역과 이미 적은 메모는 그대로 남고, 다시 \'직원 미지정\' 상태가 됩니다.':'要取消卡#的指定吗？明细和已填写的备注会保留，并恢复为“未指定员工”状态。','회사 (이름 지정 시)':'公司（按名称指定时）','회사 선택':'选择公司','회사를 선택해 주세요':'请选择公司','또는 이름 입력 (예: 공용카드)':'或输入名称（例：公用卡）','또는 이름 직접 입력 (공용카드 등)':'或直接输入名称（公用卡等）','예: 공용카드':'例：公用卡','이름으로 지정했습니다':'已按名称指定','직원을 선택하거나 이름을 입력해 주세요':'请选择员工或输入名称','구분값과 직원(또는 이름)을 입력해 주세요':'请输入卡标识和员工（或名称）','이름으로 지정된 카드':'按名称指定的卡','직원을 선택해 다시 지정하면 그 직원 것으로 바뀝니다.':'重新选择员工后，将改为该员工的卡。','이름을 입력해 주세요':'请输入名称',
 '#. #월 마감':'#. #月截止','#. @ · #월 마감':'#. @ · #月截止',
 '마감됨':'已截止','다시 열림':'已重新开放','진행 중':'进行中','자동 마감됨':'已自动截止',
 '직원이 수정할 수 없습니다':'员工无法修改','경리가 열어 둔 상태라 직원이 수정할 수 있습니다':'会计已重新开放，员工可以修改',
@@ -242,8 +242,8 @@ const inScope=c=>isGlobal()||scopesOf().includes(c);
 function acctCo(){return canPick()?S.co:(S.me&&S.me.scope)||''}
 async function loadAcct(){
  const co=acctCo();
- const [ov,unm,ro,mi,lbs]=await Promise.all([api('card_overview',{p_month:S.month,p_company:canPick()?(S.co||null):null}),api('card_unmapped'),api('card_roster'),co?api('card_month_info',{p_month:S.month,p_company:co}):Promise.resolve(null),api('card_labels').catch(()=>[])]);
- S.ov=ov;S.unm=unm;S.roster=ro;S.mi=mi;S.lbs=lbs||[]}
+ const [ov,unm,ro,mi,lbs,es]=await Promise.all([api('card_overview',{p_month:S.month,p_company:canPick()?(S.co||null):null}),api('card_unmapped'),api('card_roster'),co?api('card_month_info',{p_month:S.month,p_company:co}):Promise.resolve(null),api('card_labels').catch(()=>[]),api('card_entry_status',{p_month:S.month,p_company:canPick()?(S.co||null):null}).catch(()=>[])]);
+ S.es=es||[];S.ov=ov;S.unm=unm;S.roster=ro;S.mi=mi;S.lbs=lbs||[]}
 async function refresh(){try{await loadMy();if(S.tab==='acct'&&S.me.acct)await loadAcct();render()}catch(e){toast(e.message||'불러오기 실패',true)}}
 
 /* ===== 내 기록 ===== */
@@ -367,6 +367,11 @@ function renderAcct(){
  if(co){const mi=S.mi||{},stt=mi.state||'auto';
   const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':mi.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(mi)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(mi)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
   h+=`<div class="card"><div class="ct">2. ${esc(co)} · ${+S.month.slice(5)}월 마감</div><div style="margin-bottom:10px">${stTxt}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${stt!=='locked'?'<button class="bad" onclick="setMonthState(\'locked\')">지금 마감</button>':''}${(stt==='locked'||(stt==='auto'&&mi.locked))?'<button onclick="setMonthState(\'open\')">다시 열기</button>':''}${stt!=='auto'?'<button onclick="setMonthState(\'auto\')">자동 규칙으로 되돌리기</button>':''}</div></div>`}
+if((S.es||[]).length){const ng=gl&&!co,tn=S.es.reduce((a,x)=>a+x.n,0);
+  h+=`<div class="card"><div class="ct">앱 기록 현황 · ${co?esc(co)+' · ':''}${+S.month.slice(5)}월</div><div class="small mut" style="margin-bottom:8px">직원이 앱에 직접 기록한 사용내역입니다. 카드사 파일을 올리기 전에도 볼 수 있습니다.</div><table><tr>${ng?'<th>회사</th>':''}<th>직원</th><th>기록</th><th>금액</th><th>카드 대조</th><th>최근 기록</th></tr>`;
+  for(const x of S.es){const lt=x.last?new Date(x.last).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'}):'-';
+   h+=`<tr>${ng?`<td>${esc(x.company)}</td>`:''}<td><button class="sm" onclick="openUser('${x.user_id}')">${esc(x.name)} ▸</button></td><td>${x.n?x.n+'건':'<span class="chip c-warn">기록 없음</span>'}</td><td>${x.n?won(x.amount)+'원':'-'}</td><td>${x.n?`${x.linked}건`:'-'}</td><td class="small mut">${x.n?lt:'-'}</td></tr>`}
+  h+=`</table><div class="small mut" style="margin-top:8px">전체 ${tn}건 기록 · 카드 대조는 카드사 내역과 날짜·금액이 맞은 건수입니다.</div></div>`}
  h+=`<div class="card"><div class="ct">3. 작성 현황 · ${co?esc(co)+' · ':''}${+S.month.slice(5)}월</div>`;
  if(!ov.length)h+='<div class="mut small">올라온 카드사 내역이 없습니다.</div>';
  else{h+=`<table><tr>${gl&&!co?'<th>회사</th>':''}<th>직원</th><th>작성</th><th></th></tr>`;
