@@ -101,7 +101,7 @@ const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}
 
 /* ===== 중국어 모드 ===== */
 const ZH={
-'카드사 내역은 카드사 파일의 결제, 앱 직접 기록은 직원이 앱에 직접 적은 건입니다. 날짜·금액이 맞으면 자동으로 연결됩니다.':'卡明细是卡文件中的消费，应用直接记录是员工在应用中直接填写的记录。日期、金额一致时会自动关联。','법인카드 · 경리':'公司信用卡 · 会计','내 기록으로':'返回我的记录','원본 파일에 메모 채워서 받기':'下载已填备注的原始文件','전체 회사':'全部公司',
+'독촉 문구 복사':'复制催办文案','미작성 독촉 문구 복사':'复制未填写催办文案','미작성 #건':'未填写 #条','· 직원 메모 마감 #월 #일 (D-#)':'· 员工备注截止 #月#日 (D-#)','카드사 내역은 카드사 파일의 결제, 앱 직접 기록은 직원이 앱에 직접 적은 건입니다. 날짜·금액이 맞으면 자동으로 연결됩니다.':'卡明细是卡文件中的消费，应用直接记录是员工在应用中直接填写的记录。日期、金额一致时会自动关联。','법인카드 · 경리':'公司信用卡 · 会计','내 기록으로':'返回我的记录','원본 파일에 메모 채워서 받기':'下载已填备注的原始文件','전체 회사':'全部公司',
 '카드 추가':'添加卡','지정된 카드':'已指定的卡','지정된 카드가 없습니다.':'暂无已指定的卡。','카드 끝 4자리(또는 이름)를 직원에게 연결하거나, 공용카드·하이패스처럼 이름으로 등록합니다. 카드사 엑셀을 올리기 전에도 미리 등록할 수 있습니다.':'将卡号末4位（或名称）关联到员工，或以名称（如公用卡、ETC卡）登记。上传卡文件之前也可以提前登记。',
 '중국어 번역 칸 추가':'添加中文翻译列','저장하고 내려받기':'保存并下载','그대로 내려받기':'直接下载','중국어 번역이 없는 메모 #개':'有#条备注缺少中文翻译','아래 메모의 중국어를 입력하면 저장되어 다음부터 자동으로 들어갑니다. 비워 두면 한국어 그대로 들어갑니다.':'输入下列备注的中文后将被保存，之后会自动填入。留空则保持韩文原文。','번역 저장에 실패했습니다. 이번 파일에는 반영됩니다':'翻译保存失败，本次文件仍会使用。',
 '· 앱 직접 기록 전체 #건':'· 应用直接记录共#笔',
@@ -287,6 +287,9 @@ function cardTag(k){if(!k)return '';const c=myCards().find(x=>x.key===k);return 
 function setCard(k){S.cardSel=k;try{localStorage.setItem('card_pick_'+((S.me&&S.me.id)||''),k)}catch(e){}document.querySelectorAll('.cardchip').forEach(b=>b.classList.toggle('on',b.dataset.k===k))}
 function mchip(s){return s.match==='none'&&resolved(s)?['엑셀 메모','c-ok']:(MATCH[s.match]||MATCH.none)}
 function resolved(s){return (s.purpose||s.epurpose||s.memo||s.ememo||s.cmemo||'').trim()}
+function dlDate(m){const y=+m.slice(0,4),mo=+m.slice(5);return new Date(mo===12?y+1:y,mo===12?0:mo,10)}
+function dday(m){const t=new Date();t.setHours(0,0,0,0);return Math.round((dlDate(m)-t)/864e5)}
+function ddTxt(m){const n=dday(m);return n<0?'마감일 지남':n===0?'오늘 마감':'D-'+n}
 function dl(my){const p=String(my.deadline||'').split('-');return p.length===3?(+p[1]+'월 '+ +p[2]+'일'):''}
 function renderMy(){
  const my=S.my||{entries:[],stmt:[],loaded:false};const lk=!!my.locked;
@@ -300,10 +303,10 @@ function renderMy(){
  ${(()=>{const L=myCards();if(!L.length)return '';const cur=ed&&ed.key?ed.key:(S.cardSel&&L.some(c=>c.key===S.cardSel)?S.cardSel:pickKey());S.cardSel=cur;
   return L.length>1?`<div style="margin-bottom:10px"><label class="l">결제 카드 (한 번 고르면 계속 이 카드로 기록됩니다)</label><div class="pre" style="margin-top:0">${L.map(c=>`<button type="button" class="cardchip${c.key===cur?' on':''}" data-k="${esc(c.key)}" onclick="setCard('${esc(c.key)}')">${cardLbl(c)}</button>`).join('')}</div></div>`
    :`<div class="small mut" style="margin-bottom:10px"><span>결제 카드:</span> <b>${cardLbl(L[0])}</b></div>`})()}
- <div class="row"><div><label class="l">날짜</label><input id="f_d" type="date" value="${esc(ed?ed.d:today())}"></div>
+ <div class="row"><div><label class="l">날짜</label><input id="f_d" type="date" value="${esc(ed?ed.d:today())}" oninput="chkDate()"><div id="dhint" class="small" style="color:#b45309"></div></div>
  <div><label class="l">금액(원)</label><input id="f_a" inputmode="numeric" placeholder="예: 35000" value="${ed?esc(ed.amount):''}"></div></div>
  <div class="row" style="margin-top:8px"><div><label class="l">사용 목적 (선택)</label><input id="f_p" list="pl" placeholder="예: 식대, 주유, 주차" value="${esc(ed?ed.purpose:'')}"><datalist id="pl">${PRESETS.map(p=>`<option value="${p}">`).join('')}</datalist></div>
- <div><label class="l">메모 (인원·거래처 등)</label><input id="f_m" placeholder="예: 3인 / 거래처 미팅" value="${esc(ed?ed.memo:'')}"></div></div>
+ <div><label class="l">메모 (인원·거래처 등)</label><input id="f_m" list="ml" autocomplete="off" placeholder="예: 3인 / 거래처 미팅" value="${esc(ed?ed.memo:'')}"></div></div>
  <div class="pre">${PRESETS.map(p=>`<button type="button" onclick="setP('${p}')">${p}</button>`).join('')}</div>
  <div class="zhonly small mut" style="margin-top:6px">提示：记录将提交给韩国会计部门，“用途”请点击上方按钮（会自动以韩文填入）；“备注”可以用中文填写。</div>
  <div class="sh-b"><button class="pri" onclick="saveEntry()">${ed?'수정 저장':'저장'}</button>${ed?'':'<button onclick="saveEntry(true)">저장하고 계속 입력</button>'}</div></div></div>`;
@@ -322,7 +325,7 @@ function renderMy(){
    const need1=s.match!=='cancel'&&!p;
    h+=`<div class="item${need1?' need':''}${s.match==='cancel'?' dim':''}" data-id="${s.id}"><div class="top"><span class="bold">${md(s.d)}</span><span class="gr">${esc(s.merchant||'-')}</span>${ktag(s)}<span class="bold">${won(s.amount)}원</span><span class="chip ${cl}">${lb}</span></div>`;
    if(s.match!=='cancel'){
-    h+=`<div class="in"><input class="sp" type="hidden" value="${esc(s.purpose||s.epurpose||'')}"${lk?' disabled':''}><input class="sm2" placeholder="메모" value="${esc(m)}"${lk?' disabled':''}></div>`;
+    h+=`<div class="in"><input class="sp" type="hidden" value="${esc(s.purpose||s.epurpose||'')}"${lk?' disabled':''}><input class="sm2" list="ml" autocomplete="off" placeholder="메모" value="${esc(m)}"${lk?' disabled':''}></div>`;
     if(!lk&&s.match==='none'&&orphan.length){
      const opts=[...orphan].sort((a,b)=>(b.amount===s.amount)-(a.amount===s.amount));
      h+=`<div class="in"><select class="lk"><option value="">내 기록과 연결…</option>${opts.map(e=>`<option value="${e.id}">${md(e.d)} · ${won(e.amount)}원 · ${esc(e.purpose||'(용도 없음)')}</option>`).join('')}</select></div>`}
@@ -338,6 +341,7 @@ function renderMy(){
  if(my.loaded&&orphan.length)h+=`<div class="small mut" style="margin-top:6px">‘카드 내역 없음’은 현금·개인카드이거나 금액·날짜가 다르게 적힌 기록입니다. 위 대조 목록에서 직접 연결할 수 있습니다.</div>`;
  h+='</div>';
  if(formOpen)h+=sheetH;
+ h+=`<datalist id="ml">${memoList().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`;
  return h}
 function monthList(){const n=new Date(),a=[];for(let i=0;i<18;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);a.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}if(!a.includes(S.month))a.push(S.month);return a.sort().reverse()}
 function monthBar(){const L=monthList(),i=L.indexOf(S.month);
@@ -345,6 +349,8 @@ function monthBar(){const L=monthList(),i=L.indexOf(S.month);
 function openForm(){S.form=true;S.editId=null;S.cardSel=pickKey();render();setTimeout(()=>{const a=$('#f_a');if(a)a.focus()},60)}
 function closeForm(){S.form=false;S.editId=null;render()}
 function toggleUp(){S.upOpen=!S.upOpen;render()}
+function memoList(){const c={};const add=t=>{t=String(t||'').trim();if(t&&t.length<=40)c[t]=(c[t]||0)+1};const my=S.my||{};for(const e of (my.entries||[]))add(e.memo);for(const x of (my.stmt||[]))add(x.memo||x.ememo);return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b)).slice(0,30)}
+function chkDate(){const el=$('#f_d'),h=$('#dhint');if(!el||!h)return;const d=el.value;let t='';if(d){if(d>today())t='오늘 이후 날짜입니다. 날짜를 확인해 주세요.';else if(d.slice(0,7)!==S.month)t=`${+d.slice(5,7)}월 기록으로 저장되고 화면도 ${+d.slice(5,7)}월로 바뀝니다.`}h.textContent=tr(t)}
 function setP(p){$('#f_p').value=p;$('#f_m').focus()}
 function gotoMonth(m){S.month=m;$('#mon').value=m;S.editId=null;S.form=false;S.detail=null;S.sheet=null;refresh()}
 function editEntry(id){S.editId=id;S.form=false;S.cardSel='';render()}
@@ -352,6 +358,7 @@ function cancelEdit(){closeForm()}
 async function saveEntry(keep){
  const amount=parseAmount($('#f_a').value),d=$('#f_d').value,purpose=$('#f_p').value.trim(),memo=$('#f_m').value.trim();
  if(!d){toast('날짜를 입력해 주세요',true);return}
+ if(d>today()&&!ask('오늘 이후 날짜입니다. 이대로 저장할까요?'))return
  if(!(amount>0)){toast('금액을 숫자로 입력해 주세요',true);return}
  if(!purpose&&!memo){toast('메모를 입력해 주세요 (예: 5명 식사)',true);return}
  try{await api('card_entry_save',{p:{id:S.editId||'',d,amount,purpose,memo,key:(myCards().length?(S.cardSel||pickKey()):'')}});
@@ -424,6 +431,7 @@ function renderAcct(){
   const stTxt=stt==='locked'?'<span class="chip c-bad">마감됨</span> 직원이 수정할 수 없습니다':stt==='open'?'<span class="chip c-warn">다시 열림</span> 경리가 열어 둔 상태라 직원이 수정할 수 있습니다':mi.locked?`<span class="chip c-bad">자동 마감됨</span> ${dl(mi)}이(가) 지나 잠겼습니다`:`<span class="chip c-ok">진행 중</span> ${dl(mi)}까지 직원이 수정할 수 있고 다음 날 자동으로 잠깁니다`;
   h+=`<div class="card"><div class="ct">${esc(co)} · ${+S.month.slice(5)}월 마감</div><div style="margin-bottom:10px">${stTxt}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${stt!=='locked'?'<button class="bad" onclick="setMonthState(\'locked\')">지금 마감</button>':''}${(stt==='locked'||(stt==='auto'&&mi.locked))?'<button onclick="setMonthState(\'open\')">다시 열기</button>':''}${stt!=='auto'?'<button onclick="setMonthState(\'auto\')">자동 규칙으로 되돌리기</button>':''}</div></div>`}
  return h})();
+
  const A_st=(()=>{let h='';
  const em={};for(const x of (S.es||[]))em[x.user_id]=x;const seen=new Set();
  const rows=[];for(const r of ov){if(r.user_id)seen.add(r.user_id);rows.push({r,x:r.user_id?em[r.user_id]:null})}
@@ -442,7 +450,7 @@ function renderAcct(){
    const c3=x?(x.n?`${x.n}건 · ${won(x.amount)}원${r?` <span class="mut small">· 카드 일치 ${x.linked}건</span>`:''}`:'<span class="chip c-gray">기록 없음</span>'):'<span class="mut">-</span>';
    h+=`<div class="erow"><div>${ng&&cmp?`<div class="small mut">${esc(cmp)}</div>`:''}${who}</div><div>${c1}</div><div>${c2}</div><div>${c3}</div><div class="small mut">${x&&x.n?lt:'-'}</div></div>`}
   h+=`</div><div class="small mut" style="margin-top:8px">카드사 내역 전체 ${done} / ${tot}건 메모 작성${(S.es||[]).length?` · 앱 직접 기록 전체 ${(S.es||[]).reduce((q,x)=>q+x.n,0)}건`:''}</div>
-  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co?fmtSel():''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 직원이 쓴 비고를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)</div>':''}`}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${co&&tot-done>0?'<button onclick="copyRemind()">미작성 독촉 문구 복사</button>':''}${co?fmtSel():''}<button onclick="exportAll('xlsx')">직원별 정리본(엑셀)</button><button onclick="exportAll('csv')">CSV</button></div>${co?'<div class="small mut" style="margin-top:6px">원본 파일 그대로 두고 메모 칸에 직원이 쓴 비고를 채웁니다. 작성 안 된 건은 카드사 메모가 그대로 남습니다. (원본 파일 형식·서식 그대로)</div>':''}`}
  h+='</div>';
  return h})();
  const A_det=(()=>{let h='';
@@ -485,9 +493,12 @@ function renderAcct(){
  else if(sec==='lock')body=A_lock||`<div class="box warn">위에서 회사를 먼저 선택해 주세요.</div>`;
  else if(sec==='staff')body=A_staff;
  else body=A_sum+A_st+A_det;
+ const bnr=(()=>{if(!co||sec!=='status'||((S.mi||{}).state||'auto')==='locked')return '';const n=tot-done;if(!ov.length)return `<div class="box warn">${+S.month.slice(5)}월 카드사 파일이 아직 올라오지 않아 미작성 건수를 알 수 없습니다. <button class="sm" onclick="setSec('upload')">파일 올리기</button></div>`;if(!n)return '';const dd=dday(S.month);return `<div class="box warn"><b>미작성 ${n}건</b> · 직원 메모 마감 ${dlDate(S.month).getMonth()+1}월 ${dlDate(S.month).getDate()}일 (${ddTxt(S.month)})${dd<=3?' — 마감이 임박했습니다':''} <button class="sm" onclick="copyRemind()">독촉 문구 복사</button></div>`})();
  const coSel=canPick()?`<select class="cosel" onchange="setCo(this.value)"><option value="">${isGlobal()?'전체 회사':'전체 보기'}</option>${myCos().map(c=>`<option value="${c}"${S.co===c?' selected':''}>${c}</option>`).join('')}</select>`:`<span class="chip c-pri">${esc(S.me.scope)}</span>`;
  const head=`<div class="ahead"><div class="atitle">${S.month.slice(0,4)}년 ${+S.month.slice(5)}월${co?' · '+esc(co):''}</div><div class="atools">${monthBar()}${coSel}</div>${co&&ov.length&&sec==='status'?'<button class="ok exp" onclick="exportOrig()">원본 파일에 메모 채워서 받기</button>':''}</div>${canPick()?(co?'':'<div class="small mut" style="margin:-6px 0 12px">카드사 엑셀 올리기와 마감은 회사를 하나 골라야 합니다.</div>'):'<div class="small mut" style="margin:-6px 0 12px">경리 · 우리 회사 직원의 기록과 우리 회사 카드 파일만 다룹니다.</div>'}`;
- return `<div class="acl">${nav}<div class="abody">${head}${h}${body}</div></div>`}
+ return `<div class="acl">${nav}<div class="abody">${head}${bnr}${h}${body}</div></div>`}
+function remindText(){const co=acctCo(),m=+S.month.slice(5),L=(S.ov||[]).filter(r=>r.total-r.done>0);const dd=dlDate(S.month);let t=`[법인카드 메모 작성 요청] ${m}월${co?' · '+co:''}\n아래 분은 카드 사용 내역에 메모(용도·인원)가 아직 비어 있습니다.\n`;for(const r of L)t+=`- ${r.name}: ${r.total-r.done}건\n`;t+=`앱 접속 → 내 기록에서 ‘작성 필요’ 건에 메모를 적어 주세요.\n마감: ${dd.getMonth()+1}월 ${dd.getDate()}일`;return t}
+async function copyRemind(){const t=remindText();try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}toast('독촉 문구를 복사했습니다. 카톡·딩톡에 붙여넣으세요')}
 async function onFile(f){
  if(!f)return;if(typeof XLSX==='undefined'){toast('엑셀 라이브러리를 불러오지 못했습니다. 새로고침 해 주세요',true);return}
  try{const buf=await f.arrayBuffer();let wb;
@@ -538,6 +549,7 @@ function renderMap(){
  <div class="row" style="margin-top:8px">${colSel('m','가맹점 열')}${colSel('k','카드·직원 구분 열')}</div>
  <div class="row" style="margin-top:8px">${colSel('n','카드사 메모 열 (비고 초안)')}${colSel('c','취소금액 열')}</div><div id="prevbox"></div>`;
  renderPrev();applyLang()}
+function domMonth(rows){const c={};for(const x of rows){const m=String(x.d).slice(0,7);c[m]=(c[m]||0)+1}let b='',n=0;for(const k in c)if(c[k]>n){n=c[k];b=k}return b}
 function renderPrev(){
  const pb=$('#prevbox');if(!pb)return;
  const row=(S.sheet||[])[S.hdr]||[];
@@ -547,13 +559,14 @@ function renderPrev(){
  const inMonth=r.rows.filter(x=>x.d.slice(0,7)===S.month).length;
  let h=`<div class="box okbox">읽은 내역 <b>${r.rows.length}건</b>${r.bad.length?` · 읽지 못한 줄 ${r.bad.length}개 (행 ${r.bad.slice(0,8).join(',')}${r.bad.length>8?' …':''})`:''}</div>`;
  if(S.cols.k<0)h+='<div class="box warn">카드·직원 구분 열이 없으면 직원과 자동으로 연결되지 않습니다. 카드번호나 이름이 있는 열을 지정해 주세요.</div>';
- if(r.rows.length&&inMonth<r.rows.length*0.5)h+=`<div class="box warn">올라온 내역의 대부분이 ${+S.month.slice(5)}월이 아닙니다. 위쪽 달 선택이 맞는지 확인해 주세요.</div>`;
+ if(r.rows.length&&inMonth<r.rows.length*0.5){const fm=domMonth(r.rows);h+=`<div class="box warn">${fm?'이 파일은 <b>'+(+fm.slice(5))+'월</b> 내역으로 보이는데':'올라온 내역의 대부분이 선택한 달이 아닌데'} 지금 <b>${+S.month.slice(5)}월</b>로 올리려 합니다.${fm&&monthList().includes(fm)?` <button class="sm" onclick="gotoMonth('${fm}')">${+fm.slice(5)}월로 바꾸기</button>`:''}</div>`}
  h+=`<table style="margin:8px 0"><tr><th>사용일</th><th>가맹점</th><th class="r">금액</th><th>구분</th></tr>${r.rows.slice(0,4).map(x=>`<tr><td>${x.d}</td><td>${esc(x.m)}</td><td class="r">${won(x.a)}</td><td>${esc(x.k)}</td></tr>`).join('')}</table>`;
  h+=`<button class="pri" ${r.rows.length?'':'disabled'} onclick="uploadStmt()">${+S.month.slice(5)}월 내역으로 올리고 자동 취합</button>`;
  pb.innerHTML=h;applyLang()}
 async function uploadStmt(){
  const r=S.parsed;if(!r||!r.rows.length)return;
  const have=(S.ov||[]).reduce((a,x)=>a+x.total,0);
+ {const fm=domMonth(r.rows);if(fm&&fm!==S.month&&r.rows.filter(x=>x.d.slice(0,7)===S.month).length<r.rows.length*0.5&&!ask(`파일 내역은 ${+fm.slice(5)}월인데 ${+S.month.slice(5)}월로 올리려 합니다.\n그래도 올릴까요?`))return}
  if(have&&!ask(`${+S.month.slice(5)}월에 이미 올라온 내역 ${have}건이 있습니다.\n새로 올리면 기존 내역은 교체되고, 직원이 내역에 직접 쓴 용도는 사라집니다.\n계속할까요?`))return;
  if(!acctCo()){toast('회사를 먼저 선택해 주세요',true);return}
  try{const res=await api('card_stmt_load',{p_month:S.month,p_rows:r.rows,p_replace:true,p_company:canPick()?S.co:null,p_src:{fname:S.fileName,aoa:S.sheet,hdr:S.hdr,cols:S.cols,b64:S.fileB64||null,meta:{ext:S.fileExt||'',off:S.off||[0,0]}}});
