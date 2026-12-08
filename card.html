@@ -95,6 +95,7 @@ const S={lang:(()=>{try{const v=localStorage.getItem('card_lang');if(v)return v}
 
 /* ===== 중국어 모드 ===== */
 const ZH={
+'카드 추가':'添加卡','지정된 카드':'已指定的卡','지정된 카드가 없습니다.':'暂无已指定的卡。','카드 끝 4자리(또는 이름)를 직원에게 연결하거나, 공용카드·하이패스처럼 이름으로 등록합니다. 카드사 엑셀을 올리기 전에도 미리 등록할 수 있습니다.':'将卡号末4位（或名称）关联到员工，或以名称（如公用卡、ETC卡）登记。上传卡文件之前也可以提前登记。',
 '중국어 번역 칸 추가':'添加中文翻译列','저장하고 내려받기':'保存并下载','그대로 내려받기':'直接下载','중국어 번역이 없는 메모 #개':'有#条备注缺少中文翻译','아래 메모의 중국어를 입력하면 저장되어 다음부터 자동으로 들어갑니다. 비워 두면 한국어 그대로 들어갑니다.':'输入下列备注的中文后将被保存，之后会自动填入。留空则保持韩文原文。','번역 저장에 실패했습니다. 이번 파일에는 반영됩니다':'翻译保存失败，本次文件仍会使用。',
 '· 앱 직접 기록 전체 #건':'· 应用直接记录共#笔',
 '직원별 현황 · #월':'员工情况 · #月','직원별 현황 · @ · #월':'员工情况 · @ · #月','은 카드사 파일에 올라온 결제이고,':'是卡文件中的消费，','은 직원이 앱에 직접 적은 건입니다. 직접 기록은 카드사 내역과 날짜·금액이 맞으면 자동으로 연결되어 메모가 채워집니다.':'是员工在应用中直接填写的记录。直接记录与卡明细的日期、金额一致时会自动关联并填入备注。',
@@ -448,13 +449,23 @@ function renderAcct(){
   h+='<datalist id="pl">'+PRESETS.map(x=>`<option value="${x}">`).join('')+'</datalist></div>'}
  return h})();
  const A_staff=(()=>{let h='';
- h+=`<div class="card"><div class="ct">직원 설정</div><div class="small mut" style="margin-bottom:8px">직원이 어느 회사 소속인지 지정해 두면 그 회사 경리가 올린 파일과 연결됩니다.${gl?'':' 소속이 비어 있는 직원은 우리 회사로 지정할 수 있습니다.'}</div><table><tr><th>직원</th><th>소속</th><th>카드 구분값</th><th>경리 권한</th></tr>`;
+ h+=`<div class="card"><div class="ct">직원 설정</div><div class="small mut" style="margin-bottom:8px">직원이 어느 회사 소속인지 지정해 두면 그 회사 경리가 올린 파일과 연결됩니다.${gl?'':' 소속이 비어 있는 직원은 우리 회사로 지정할 수 있습니다.'}</div><table><tr><th>직원</th><th>소속</th><th>경리 권한</th></tr>`;
  for(const r of S.roster){
   const canCo=gl||r.company===''||inScope(r.company);
   const coSel=canCo?`<select style="min-width:96px" onchange="setPerson('${r.id}',this.value)"><option value="">미지정</option>${myCos().map(c=>`<option value="${c}"${r.company===c?' selected':''}>${c}</option>`).join('')}</select>`:esc(r.company);
   const rs=r.scopes||(r.acct&&r.scope?[r.scope]:[]);const acSel=gl?`<div class="small" style="display:flex;flex-wrap:wrap;gap:4px 10px">${['*',...COMPANIES].map(c=>`<label style="display:flex;gap:3px;align-items:center;white-space:nowrap"><input type="checkbox" style="width:auto" ${rs.includes(c)?'checked':''} onchange="toggleAcct('${r.id}','${c}',this.checked)">${c==='*'?'전체':c}</label>`).join('')}</div>`:(rs.length?esc(rs.map(c=>c==='*'?'전체':c).join(', ')):'-');
-  h+=`<tr><td>${esc(r.name)}</td><td>${coSel}</td><td class="small">${r.keys.length?r.keys.map(k=>`<span class="chip c-gray" style="margin:1px 2px 1px 0">${esc(k)} <a href="#" data-k="${esc(k)}" onclick="clearOwner(this);return false" title="지정 해제" style="color:#b42318;text-decoration:none">✕</a></span>`).join(' '):'<span class="mut">-</span>'}</td><td>${acSel}</td></tr>`}
- h+=`</table><div class="row" style="margin-top:10px"><div><label class="l">카드 구분값 직접 추가 (끝 4자리 또는 이름)</label><input id="nk" placeholder="예: 1234"></div><div><label class="l">직원</label><select id="nu"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><div><label class="l">또는 이름 직접 입력 (공용카드 등)</label><input id="nn" placeholder="예: 공용카드"></div>${canPick()?`<div><label class="l">회사 (이름 지정 시)</label><select id="nc"><option value="">회사 선택</option>${myCos().map(c=>`<option value="${c}"${S.co===c?' selected':''}>${c}</option>`).join('')}</select></div>`:''}<button class="fix" onclick="addOwner()">추가</button></div>${(S.lbs||[]).length?`<div class="small" style="margin-top:10px"><b>이름으로 지정된 카드</b> · ${S.lbs.map(x=>`<span class="chip c-gray" style="margin:1px 2px 1px 0">${x.company?esc(x.company)+' &gt; ':''}${esc(x.name)} (${esc(x.key)}) <a href="#" data-k="${esc(x.key)}" onclick="clearOwner(this);return false" title="지정 해제" style="color:#b42318;text-decoration:none">✕</a></span>`).join(' ')}<div class="mut">직원을 선택해 다시 지정하면 그 직원 것으로 바뀝니다.</div></div>`:''}</div>`;
+  h+=`<tr><td>${esc(r.name)}</td><td>${coSel}</td><td>${acSel}</td></tr>`}
+ h+=`</table></div>`;
+ return h})();
+ const A_cards=(()=>{let h='';
+ if(S.unm.length)h+=A_unm;
+ h+=`<div class="card"><div class="ct">카드 추가</div><div class="small mut" style="margin-bottom:8px">카드 끝 4자리(또는 이름)를 직원에게 연결하거나, 공용카드·하이패스처럼 이름으로 등록합니다. 카드사 엑셀을 올리기 전에도 미리 등록할 수 있습니다.</div><div class="row" style="margin-top:0"><div><label class="l">카드 구분값 직접 추가 (끝 4자리 또는 이름)</label><input id="nk" placeholder="예: 1234"></div><div><label class="l">직원</label><select id="nu"><option value="">직원 선택</option>${mine.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div><div><label class="l">또는 이름 직접 입력 (공용카드 등)</label><input id="nn" placeholder="예: 공용카드"></div>${canPick()?`<div><label class="l">회사 (이름 지정 시)</label><select id="nc"><option value="">회사 선택</option>${myCos().map(c=>`<option value="${c}"${S.co===c?' selected':''}>${c}</option>`).join('')}</select></div>`:''}<button class="fix" onclick="addOwner()">추가</button></div></div>`;
+ h+=`<div class="card"><div class="ct">지정된 카드</div>`;
+ const rk=mine.filter(r=>r.keys.length);
+ if(!rk.length&&!(S.lbs||[]).length)h+='<div class="mut small">지정된 카드가 없습니다.</div>';
+ for(const r of rk)h+=`<div class="small" style="margin:6px 0"><b>${esc(r.name)}</b>${r.company?` <span class="mut">(${esc(r.company)})</span>`:''} · ${r.keys.map(k=>`<span class="chip c-gray" style="margin:1px 2px 1px 0">${esc(k)} <a href="#" data-k="${esc(k)}" onclick="clearOwner(this);return false" title="지정 해제" style="color:#b42318;text-decoration:none">✕</a></span>`).join(' ')}</div>`;
+ h+=`${(S.lbs||[]).length?`<div class="small" style="margin-top:10px"><b>이름으로 지정된 카드</b> · ${S.lbs.map(x=>`<span class="chip c-gray" style="margin:1px 2px 1px 0">${x.company?esc(x.company)+' &gt; ':''}${esc(x.name)} (${esc(x.key)}) <a href="#" data-k="${esc(x.key)}" onclick="clearOwner(this);return false" title="지정 해제" style="color:#b42318;text-decoration:none">✕</a></span>`).join(' ')}<div class="mut">직원을 선택해 다시 지정하면 그 직원 것으로 바뀝니다.</div></div>`:''}`;
+ h+='</div>';
  return h})();
  const need=tot-done,pc=tot?Math.round(done*100/tot):0,nu=S.unm.length;
  const A_sum=ov.length?`<div class="sumrow"><div class="card sumc"><svg width="84" height="84" viewBox="0 0 96 96" role="img" aria-label="${pc}%"><circle cx="48" cy="48" r="38" fill="none" stroke="#e4ece7" stroke-width="12"/><circle cx="48" cy="48" r="38" fill="none" stroke="#0b6b45" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(239*pc/100).toFixed(1)} 239" transform="rotate(-90 48 48)"/><text x="48" y="55" text-anchor="middle" font-size="22" font-weight="700" fill="#101828">${pc}%</text></svg><div><div class="small mut">전체 작성률</div><div class="bold" style="font-size:19px">${done} / ${tot}건</div></div></div><div class="card sumc"><div><div class="small mut">메모 미작성</div><div class="big ${need?'w':'o'}">${need?need+'건':'없음'}</div></div></div><div class="card sumc"><div><div class="small mut">카드 지정 필요</div><div class="big${nu?'':' o'}">${nu?nu+'개':'없음'}</div>${nu?'<button class="sm" style="margin-top:4px" onclick="setSec(\'unm\')">지정하러 가기</button>':''}</div></div></div>`:'';
@@ -463,7 +474,7 @@ function renderAcct(){
  const nav=`<nav class="anav">${navs.map(([k,t,n])=>`<button class="${sec===k?'on':''}" onclick="setSec('${k}')">${t}${n?`<i class="nb">${n}</i>`:''}</button>`).join('')}</nav>`;
  let body='';
  if(sec==='upload')body=A_up;
- else if(sec==='unm')body=nu?A_unm:`<div class="card"><div class="ct">카드 지정</div><div class="mut small">지정이 필요한 카드가 없습니다. 카드사 파일을 올렸을 때 직원과 연결되지 않은 카드가 있으면 여기에 나타납니다.</div></div>`;
+ else if(sec==='unm')body=A_cards;
  else if(sec==='lock')body=A_lock||`<div class="box warn">위에서 회사를 먼저 선택해 주세요.</div>`;
  else if(sec==='staff')body=A_staff;
  else body=A_sum+A_st+A_det;
