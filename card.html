@@ -59,7 +59,7 @@ body .zhonly{display:none}body.zh .zhonly{display:block}
 .sh-t{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;margin-bottom:12px}.sh-b{display:flex;gap:8px;margin-top:14px}.sh-b button{flex:1;min-height:48px}
 @media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:20px}}
 .item.need{border-width:1.5px;border-color:#f4b74c}
-.acctmode{background:#f2f7f4}.acctmode button.pri,.acctmode .actrow .big{background:#0b6b45;border-color:#0b6b45;color:#fff}.acctmode button.pri:hover{background:#095a3a}.acctmode .card{border-radius:18px;border-color:#dfe8e3;box-shadow:none}.acctmode header{background:transparent;border-bottom:0}
+.kon{display:block;font-size:12px;color:#0b6b45;margin-top:3px}.kon.mut{color:var(--mut)}.acctmode{background:#f2f7f4}.acctmode button.pri,.acctmode .actrow .big{background:#0b6b45;border-color:#0b6b45;color:#fff}.acctmode button.pri:hover{background:#095a3a}.acctmode .card{border-radius:18px;border-color:#dfe8e3;box-shadow:none}.acctmode header{background:transparent;border-bottom:0}
 .anav-t{padding:0 0 10px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.2)}.anav .tomy{background:#fff;color:#0b6b45;font-weight:700;justify-content:center;width:100%}.anav .tomy:hover{background:#eaf5ee}
 .wide{max-width:1240px}.anav{min-height:calc(100vh - 120px);border-radius:20px;padding:16px 12px}.anav-b{color:#fff;font-size:18px;font-weight:700;padding:4px 10px 16px}.anav-f{margin-top:auto;padding:14px 6px 4px;color:#d6efe2;display:flex;flex-direction:column;gap:8px}.anav-f button{background:rgba(255,255,255,.12);justify-content:center}.anav-f .small{padding:0 6px}
 .ahead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:16px}.atitle{font-size:24px;font-weight:700;flex:1 1 auto;min-width:200px}.atools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.atools .mbar{margin:0}.atools .mbar select,.atools .cosel{width:auto;min-width:120px;font-weight:600}.ahead .exp{border-radius:24px;padding:10px 20px;min-height:44px;font-weight:700}
@@ -306,7 +306,7 @@ function renderMy(){
    :`<div class="small mut" style="margin-bottom:10px"><span>결제 카드:</span> <b>${cardLbl(L[0])}</b></div>`})()}
  <div class="row"><div><label class="l">날짜</label><input id="f_d" type="date" value="${esc(ed?ed.d:today())}" oninput="chkDate()"><div id="dhint" class="small" style="color:#b45309"></div></div>
  <div><label class="l">금액(원)</label><input id="f_a" inputmode="numeric" placeholder="예: 35000" value="${ed?esc(ed.amount):''}"></div></div>
- <div class="row" style="margin-top:8px"><div><label class="l">사용 목적 (선택)</label><input id="f_p" list="pl" placeholder="예: 식대, 주유, 주차" value="${esc(ed?ed.purpose:'')}"><datalist id="pl">${PRESETS.map(p=>`<option value="${p}">`).join('')}</datalist></div>
+ <div class="row" style="margin-top:8px"><div><label class="l">사용 목적 (선택)</label><input id="f_p" list="pl" placeholder="예: 식대, 주유, 주차" value="${esc(ed?(S.lang==='zh'?(PRESET_ZH[ed.purpose]||ed.purpose):ed.purpose):'')}"><datalist id="pl">${PRESETS.map(p=>`<option value="${S.lang==='zh'?PRESET_ZH[p]:p}">`).join('')}</datalist></div>
  <div><label class="l">메모 (인원·거래처 등)</label><input id="f_m" list="ml" autocomplete="off" placeholder="예: 3인 / 거래처 미팅" value="${esc(ed?ed.memo:'')}"></div></div>
  <div class="pre">${PRESETS.map(p=>`<button type="button" onclick="setP('${p}')">${p}</button>`).join('')}</div>
  <div class="zhonly small mut" style="margin-top:6px">提示：记录将提交给韩国会计部门，“用途”请点击上方按钮（会自动以韩文填入）；“备注”可以用中文填写。</div>
@@ -326,7 +326,7 @@ function renderMy(){
    const need1=s.match!=='cancel'&&!p;
    h+=`<div class="item${need1?' need':''}${s.match==='cancel'?' dim':''}" data-id="${s.id}"><div class="top"><span class="bold">${md(s.d)}</span><span class="gr">${esc(s.merchant||'-')}</span>${ktag(s)}<span class="bold">${won(s.amount)}원</span><span class="chip ${cl}">${lb}</span></div>`;
    if(s.match!=='cancel'){
-    h+=`<div class="in"><input class="sp" type="hidden" value="${esc(s.purpose||s.epurpose||'')}"${lk?' disabled':''}><input class="sm2" list="ml" autocomplete="off" placeholder="메모" value="${esc(m)}"${lk?' disabled':''}></div>`;
+    h+=`<div class="in"><input class="sp" type="hidden" value="${esc(s.purpose||s.epurpose||'')}"${lk?' disabled':''}><input class="sm2" list="ml" autocomplete="off" placeholder="메모" value="${esc(m)}"${lk?' disabled':''}></div>${koNote(m)}`;
     if(!lk&&s.match==='none'&&orphan.length){
      const opts=[...orphan].sort((a,b)=>(b.amount===s.amount)-(a.amount===s.amount));
      h+=`<div class="in"><select class="lk"><option value="">내 기록과 연결…</option>${opts.map(e=>`<option value="${e.id}">${md(e.d)} · ${won(e.amount)}원 · ${esc(e.purpose||'(용도 없음)')}</option>`).join('')}</select></div>`}
@@ -337,7 +337,7 @@ function renderMy(){
  h+=`<div class="card"><div class="ct">${+S.month.slice(5)}월 내 기록 (${my.entries.length}건 · ${won(my.entries.reduce((a,e)=>a+Number(e.amount),0))}원)</div>`;
  if(!my.entries.length)h+='<div class="mut small">아직 기록이 없습니다.</div>';
  for(const e of my.entries){
-  h+=`<div class="item"><div class="top"><span class="bold">${md(e.d)}</span><span class="bold">${won(e.amount)}원</span>${cardTag(e.key)}<span class="gr">${esc(e.purpose)}${e.memo?` <span class="mut small">· ${esc(e.memo)}</span>`:''}</span>${my.loaded?`<span class="chip ${e.linked?'c-ok':'c-gray'}">${e.linked?'카드 내역과 일치':'카드 내역 없음'}</span>`:''}
+  h+=`<div class="item"><div class="top"><span class="bold">${md(e.d)}</span><span class="bold">${won(e.amount)}원</span>${cardTag(e.key)}<span class="gr">${esc(e.purpose)}${e.memo?` <span class="mut small">· ${esc(e.memo)}</span>`:''}${koNote(e.memo)}</span>${my.loaded?`<span class="chip ${e.linked?'c-ok':'c-gray'}">${e.linked?'카드 내역과 일치':'카드 내역 없음'}</span>`:''}
   ${lk?'':`<button class="sm" onclick="editEntry('${e.id}')">수정</button><button class="sm bad" onclick="delEntry('${e.id}')">삭제</button>`}</div></div>`}
  if(my.loaded&&orphan.length)h+=`<div class="small mut" style="margin-top:6px">‘카드 내역 없음’은 현금·개인카드이거나 금액·날짜가 다르게 적힌 기록입니다. 위 대조 목록에서 직접 연결할 수 있습니다.</div>`;
  h+='</div>';
@@ -357,7 +357,7 @@ function gotoMonth(m){S.month=m;$('#mon').value=m;S.editId=null;S.form=false;S.d
 function editEntry(id){S.editId=id;S.form=false;S.cardSel='';render()}
 function cancelEdit(){closeForm()}
 async function saveEntry(keep){
- const amount=parseAmount($('#f_a').value),d=$('#f_d').value,purpose=$('#f_p').value.trim(),memo=$('#f_m').value.trim();
+ const amount=parseAmount($('#f_a').value),d=$('#f_d').value,purpose=normP($('#f_p').value),memo=$('#f_m').value.trim();
  if(!d){toast('날짜를 입력해 주세요',true);return}
  if(d>today()&&!ask('오늘 이후 날짜입니다. 이대로 저장할까요?'))return
  if(!(amount>0)){toast('금액을 숫자로 입력해 주세요',true);return}
@@ -371,7 +371,7 @@ async function delEntry(id){if(!ask('이 기록을 삭제할까요?'))return;try
 async function unlink(id){try{await api('card_stmt_link',{p_stmt:id,p_entry:null});await refresh()}catch(e){toast(e.message,true)}}
 async function fillRow(el){
  const it=el.closest('.item');const id=it.dataset.id;
- const p=it.querySelector('.sp').value.trim(),m=it.querySelector('.sm2').value.trim();
+ const p=normP(it.querySelector('.sp').value),m=it.querySelector('.sm2').value.trim();
  const inAcct=S.tab==='acct'&&S.detail;
  const list=inAcct?S.detail.stmt:((S.my&&S.my.stmt)||[]);const row=list.find(x=>x.id===id);
  try{await api('card_stmt_fill',{p_id:id,p_purpose:p,p_memo:m});
@@ -459,9 +459,9 @@ function renderAcct(){
   h+=`<div class="card" id="detailbox"><div class="ct"><b>${!d.uid&&d.company?esc(d.company)+' &gt; ':''}${esc(d.name)}</b> · ${+S.month.slice(5)}월 건별 내역 <span class="chip ${need?'c-warn':'c-ok'}" style="margin-left:6px">${need?'작성 필요 '+need+'건':'모두 작성됨'}</span> <button class="sm ghost" style="float:right" onclick="closeUser()">닫기</button></div><div class="small mut" style="margin-bottom:8px">입력칸을 고치면 바로 저장됩니다. 마감된 달도 경리는 고칠 수 있습니다.</div>`;
   if(!d.stmt.length)h+='<div class="mut small">이 직원에게 연결된 카드사 내역이 없습니다.</div>';
   for(const x of d.stmt){const [lb,cl]=mchip(x),p=resolved(x),m=(x.memo||x.ememo||x.cmemo||'');
-   h+=`<div class="item${x.match!=='cancel'&&!p?' need':''}${x.match==='cancel'?' dim':''}" data-id="${x.id}"><div class="top"><span class="bold">${md(x.d)}</span><span class="gr">${esc(x.merchant||'-')}</span>${ktag(x)}<span class="bold">${won(x.amount)}원</span><span class="chip ${cl}">${lb}</span></div>${x.match!=='cancel'?`<div class="in"><input class="sp" type="hidden" value="${esc(x.purpose||x.epurpose||'')}"><input class="sm2" placeholder="메모" value="${esc(m)}"></div>`:''}</div>`}
+   h+=`<div class="item${x.match!=='cancel'&&!p?' need':''}${x.match==='cancel'?' dim':''}" data-id="${x.id}"><div class="top"><span class="bold">${md(x.d)}</span><span class="gr">${esc(x.merchant||'-')}</span>${ktag(x)}<span class="bold">${won(x.amount)}원</span><span class="chip ${cl}">${lb}</span></div>${x.match!=='cancel'?`<div class="in"><input class="sp" type="hidden" value="${esc(x.purpose||x.epurpose||'')}"><input class="sm2" placeholder="메모" value="${esc(m)}"></div>${koNote(m)}`:''}</div>`}
   if(d.orphans.length){h+=`<div class="ct" style="margin-top:12px">카드 내역에 없는 기록 (현금·개인카드이거나 금액·날짜가 다른 기록)</div>`;
-   for(const o of d.orphans)h+=`<div class="item"><div class="top"><span class="bold">${md(o.d)}</span><span class="bold">${won(o.amount)}원</span><span class="gr">${esc(o.purpose)}${o.memo?` <span class="mut small">· ${esc(o.memo)}</span>`:''}</span></div></div>`}
+   for(const o of d.orphans)h+=`<div class="item"><div class="top"><span class="bold">${md(o.d)}</span><span class="bold">${won(o.amount)}원</span><span class="gr">${esc(o.purpose)}${o.memo?` <span class="mut small">· ${esc(o.memo)}</span>`:''}${koNote(o.memo)}</span></div></div>`}
   h+='<datalist id="pl">'+PRESETS.map(x=>`<option value="${x}">`).join('')+'</datalist></div>'}
  return h})();
  const A_staff=(()=>{let h='';
@@ -690,6 +690,20 @@ function patchXls(u8,edits){
 function getFmt(){try{return localStorage.getItem('card_fmt2')||'memo'}catch(e){return 'memo'}}
 function fmtSel(){const f=getFmt();return `<select onchange="setFmt(this.value)" style="width:auto"><option value="memo"${f==='memo'?' selected':''}>메모 칸: 비고만</option><option value="both"${f==='both'?' selected':''}>메모 칸: 용도 / 비고</option><option value="purpose"${f==='purpose'?' selected':''}>메모 칸: 용도만</option></select><label class="small" style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" style="width:auto;min-height:0" ${getZh()?'checked':''} onchange="setZhOpt(this.checked)">중국어 번역 칸 추가</label>`}
 function setFmt(v){try{localStorage.setItem('card_fmt2',v)}catch(e){}}
+/* ===== 중국어 메모 ↔ 한국어 (중국 직원이 쓴 메모를 한국 직원이 읽을 수 있게) ===== */
+const CJK=/[一-鿿]/;
+const PRESET_ZH={'식대':'餐费','주유':'加油','주차':'停车','통행료':'过路费','접대':'招待费','교통':'交通费','소모품':'耗材','기타':'其他'};
+const PZH2KO={'餐费':'식대','饭钱':'식대','用餐':'식대','加油':'주유','油费':'주유','停车':'주차','停车费':'주차','过路费':'통행료','高速费':'통행료','路桥费':'통행료','招待':'접대','招待费':'접대','交通':'교통','交通费':'교통','打车':'교통','出租车':'교통','耗材':'소모품','消耗品':'소모품','办公用品':'소모품','其他':'기타','其它':'기타'};
+const normP=p=>{p=String(p||'').trim();return PZH2KO[p]||p};
+const Z2K=[['办公用品','사무용품'],['消耗品','소모품'],['耗材','소모품'],['文具','문구'],['餐费','식대'],['早餐','아침식사'],['午餐','점심식사'],['晚餐','저녁식사'],['夜宵','야식'],['聚餐','회식'],['团建','단합행사'],['零食','간식'],['水果','과일'],['咖啡','커피'],['饮料','음료'],['客户','거래처'],['供应商','공급업체'],['招待费','접대비'],['招待','접대'],['出租车','택시'],['打车','택시'],['地铁','지하철'],['公交','버스'],['高铁','고속철도'],['机票','항공권'],['酒店','호텔'],['住宿','숙박'],['出差','출장'],['加油','주유'],['停车费','주차비'],['停车','주차'],['过路费','통행료'],['高速费','통행료'],['交通费','교통비'],['快递费','택배비'],['快递','택배'],['运费','운임'],['样品','샘플'],['礼品','선물'],['维修','수리'],['话费','통신비'],['打印','인쇄'],['包装','포장'],['仓库','창고'],['会议','회의'],['会面','미팅'],['见面','미팅'],['同事','직원'],['员工','직원'],['公司','회사'],['老板','대표님'],['总经理','대표님'],['备注','비고'],['购买','구매'],['买','구매'],['取','수령'],['送','배송'],['去','이동'],['给','지급'],['请客','접대'],['吃饭','식사'],['开会','회의'],['拜访','방문'],['接待','접대'],['费用','비용'],['和','·'],['与','·'],['的','']].sort((a,b)=>b[0].length-a[0].length);
+function koGuess(t){t=String(t||'');if(!CJK.test(t))return null;let x=t,hit=0;
+ x=x.replace(/(\d+)\s*(?:人|位|个人)/g,(m,n)=>{hit++;return n+'인 '});
+ for(const [z,k] of Z2K)if(x.includes(z)){x=x.split(z).join(k+' ');hit++}
+ x=x.replace(/[，、；]/g,', ').replace(/[（(]/g,' (').replace(/[）)]/g,') ').replace(/\s+/g,' ').replace(/\s+([,)])/g,'$1').trim();
+ return {txt:x,hit,rest:CJK.test(x)}}
+function koNote(t){if(S.lang==='zh')return '';t=String(t||'').trim();if(!t||!CJK.test(t))return '';const g=koGuess(t);
+ if(!g.hit)return '<span class="kon mut">중국어 메모 · 번역 규칙에 없음</span>';
+ return `<span class="kon">한국어(참고) ${esc(g.txt)}${g.rest?' <span class="mut">※일부 미번역</span>':''}</span>`}
 /* ===== 메모 중국어 번역 (엑셀 내려받기용) ===== */
 const nk=t=>String(t||'').trim().replace(/\s+/g,' ').toLowerCase();
 function zhGuess(k){let m;
@@ -715,7 +729,7 @@ async function zhMapFor(parts){
  const keys=Object.keys(orig);let db={};
  try{db=(await api('card_tr_get',{p_list:keys}))||{}}catch(e){}
  const map={},missing=[];
- for(const k of keys){const v=db[k]||zhGuess(k);if(v)map[k]=v;else missing.push({key:k,ko:orig[k]})}
+ for(const k of keys){if(CJK.test(k)){map[k]=orig[k];continue}const v=db[k]||zhGuess(k);if(v)map[k]=v;else missing.push({key:k,ko:orig[k]})}
  if(missing.length){const r=await askTr(missing);if(r===null)return null;
   const keep=Object.keys(r);if(keep.length){try{await api('card_tr_set',{p_map:r})}catch(e){toast('번역 저장에 실패했습니다. 이번 파일에는 반영됩니다',true)}}
   for(const k of keep)map[k]=r[k]}
