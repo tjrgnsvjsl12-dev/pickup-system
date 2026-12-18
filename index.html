@@ -911,6 +911,12 @@ const LINEUP=[
  ['iPhone 17 Pro Max','iphone17promax',['256GB','512GB','1TB','2TB'],['silver','deep blue','cosmic orange']],
  ['iPhone 17 Pro','iphone17pro',['256GB','512GB','1TB'],['silver','deep blue','cosmic orange']]];
 const rawName=raw=>{raw=String(raw||'');const m=LINEUP.find(x=>raw.startsWith(x[1]+' '));if(!m)return raw;const rest=raw.slice(m[1].length+1).replace(/\s*kr spec$/,'');return m[0]+' '+rest};
+// 내보내기·복사용 모델명: 항상 딩톡 형식 (예: iphone17promax 1TB silver kr spec / iphone duo 256GB night sky kr spec)
+const exportModel=raw=>{raw=String(raw||'').replace(/\s+/g,' ').trim();if(!raw)return raw;const low=raw.toLowerCase();
+ let m=LINEUP.find(x=>low.startsWith(x[1]+' ')),rest;
+ if(m)rest=raw.slice(m[1].length+1);else{m=LINEUP.find(x=>low.startsWith(x[0].toLowerCase()+' '));if(m)rest=raw.slice(m[0].length+1)}
+ if(!m)return /kr spec$/i.test(raw)?raw:raw+' kr spec';
+ const w=rest.replace(/\s*kr spec$/i,'').trim().split(' ');return m[1]+' '+w[0].toUpperCase()+' '+w.slice(1).join(' ').toLowerCase()+' kr spec'};
 let S={tab:'in',opts:{company:[],source:[]},scans:[],draft:{},res:null,log:[],stock:[],batches:[],view:null,me:null};
 function luhn(p){if(!/^\d{15}$/.test(p))return false;let s=0;for(let i=1;i<=15;i++){let d=+p[15-i];if(i%2===0){d*=2;if(d>9)d-=9}s+=d}return s%10===0}
 let ac;function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=ok?880:220;g.gain.value=.08;o.start();o.stop(ac.currentTime+(ok?.06:.35))}catch(e){}}
@@ -1076,7 +1082,7 @@ async function openB(i){const b=S.batches[i];const u=await rpc('imei_batch_units
  <div class="im-row" style="margin-top:6px">${!b.voided&&!b.ding_at?`<button class="ok fix" onclick="IM.dingMark('${b.id}')">딩톡 제출 완료로 표시</button>`:''}${b.ding_at&&!b.voided?`<button class="sm fix" onclick="IM.dingUn('${b.id}')">제출 표시 해제</button>`:''}${!b.voided?`<button class="bad fix" onclick="IM.voidB('${b.id}')">이 배치 취소</button>`:`<span class="small mut">취소 사유: ${esc(b.void_reason||'')}</span>`}</div></div>`;
  $('#hv').scrollIntoView({behavior:'smooth'})}
 async function copyChunk(k){const u=S.view.u.slice(k*200,k*200+200).map(x=>x.imei).join('\n');try{await navigator.clipboard.writeText(u);$('#cm').textContent=(k*200+1)+'~'+(k*200+u.split('\n').length)+' 복사했습니다'}catch(e){prompt('복사하세요',u)}}
-function dlB(){const {b,u}=S.view;csv([['IMEI','모델','창고']].concat(u.map(x=>[x.imei,rawName(x.model_raw),x.in_warehouse])),b.batch_no+'.csv')}
+function dlB(){const {b,u}=S.view;csv([['IMEI','모델','창고']].concat(u.map(x=>[x.imei,exportModel(x.model_raw),x.in_warehouse])),b.batch_no+'.csv')}
 async function dingMark(id){await rpc('imei_ding_mark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
 async function dingUn(id){await rpc('imei_ding_unmark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
 async function voidB(id){const r=prompt('취소 사유를 입력하세요 (입고 취소 시 해당 IMEI가 모두 사라지고, 출고 취소 시 재고로 돌아갑니다)');if(!r)return;try{await rpc('imei_batch_void',{p_batch:id,p_reason:r});$('#hv').innerHTML='';loadHist()}catch(e){alert(e.message)}}
@@ -1087,7 +1093,7 @@ function drawBak(){$('#body').innerHTML=`<div class="im-card"><div class="bold">
 async function find(){const v=$('#fq').value.trim();try{const r=await rpc('imei_find',{p_imei:v});$('#fr').innerHTML=r.length?r.map(x=>`<div class="box okb small">${esc(x.imei)} · ${esc(x.company)} · ${esc(x.warehouse)} · ${esc(x.source||'')}<br>${esc(rawName(x.model_raw))}<br>입고 ${fmt(x.in_at)} (${esc(x.in_batch_no)})<br>${x.out_at?'출고 '+fmt(x.out_at)+' ('+esc(x.out_batch_no)+(x.invoice_no?' · '+esc(x.invoice_no):'')+')':'<b>재고 있음</b>'}</div>`).join(''):'<div class="box wr small">기록이 없습니다</div>'}catch(e){$('#fr').textContent=e.message}}
 function csv(rows,name){const t='﻿'+rows.map(r=>r.map(c=>{c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':'\t'===c?c:c}).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download=name;a.click()}
 async function backup(){const b=$('#bk');b.disabled=true;const rows=[['IMEI','회사','창고','출처','모델','입고배치','입고일시','입력자','출고배치','출고일시','인보이스','입고딩톡제출','출고딩톡제출','취소']];
- try{let off=0;for(;;){const p=await rpc('imei_units_page',{p_offset:off,p_limit:1000});p.forEach(x=>rows.push(["'"+x.imei,x.company,x.warehouse,x.source,rawName(x.model_raw),x.in_batch_no,fmt(x.in_at),x.in_by_name,x.out_batch_no,fmt(x.out_at),x.invoice_no,fmt(x.ding_in_at),fmt(x.ding_out_at),x.voided?'취소':'']));off+=p.length;$('#bkm').textContent=off+'건…';if(p.length<1000)break}
+ try{let off=0;for(;;){const p=await rpc('imei_units_page',{p_offset:off,p_limit:1000});p.forEach(x=>rows.push(["'"+x.imei,x.company,x.warehouse,x.source,exportModel(x.model_raw),x.in_batch_no,fmt(x.in_at),x.in_by_name,x.out_batch_no,fmt(x.out_at),x.invoice_no,fmt(x.ding_in_at),fmt(x.ding_out_at),x.voided?'취소':'']));off+=p.length;$('#bkm').textContent=off+'건…';if(p.length<1000)break}
   csv(rows,'IMEI전체_'+new Date().toISOString().slice(0,10)+'.csv');$('#bkm').textContent=(rows.length-1)+'건 저장했습니다'}catch(e){$('#bkm').textContent='오류: '+(e.message||e)}b.disabled=false}
 
 /* ---------- 출고 현황 (월별 · 달력 · 모델별) ---------- */
@@ -1241,7 +1247,7 @@ async function impPick(inp){
   ${exc.length?`<div class="box wr small"><b>제외 ${exc.length}건</b> (IMEI가 아니거나 잘못된 번호) <button class="sm" onclick="IM.impExc()">목록 CSV</button><br>${exc.slice(0,8).map(x=>esc(x[0]+' — '+x[2])).join('<br>')}${exc.length>8?'<br>…':''}</div>`:''}
   <button class="pri" id="impgo" style="width:100%;min-height:46px;margin-top:8px" onclick="IM.impGo()">${n.toLocaleString()}대 넣기</button><div id="impp" class="small" style="margin-top:8px"></div>`
  }catch(e){el.innerHTML='<div class="box err">파일을 읽지 못했습니다: '+esc(e.message||e)+'</div>'}}
-function impMM(){csv([['IMEI','모델','입고회사','출고(현재)회사','입고일','출고일']].concat((window.IMMM||[]).map(x=>["'"+x.imei,x.model,x.in_company,x.now_company,x.in_date,x.out_at])),'이관후보.csv')}
+function impMM(){csv([['IMEI','모델','입고회사','출고(현재)회사','입고일','출고일']].concat((window.IMMM||[]).map(x=>["'"+x.imei,exportModel(x.model),x.in_company,x.now_company,x.in_date,x.out_at])),'이관후보.csv')}
 function impExc(){csv([['값','배치','사유']].concat(IMP.exc),'제외목록.csv')}
 async function impGo(){
  if(!IMP)return;const b=$('#impgo');b.disabled=true;const p=$('#impp');let done=0,nu=0,sk=0,nb=0,lk=0,up=0;const mm=[];
@@ -1253,7 +1259,7 @@ async function impGo(){
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4504,7 +4510,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261218-153000';
+const BUILD = 'b20261218-163500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
