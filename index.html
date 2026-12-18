@@ -4528,7 +4528,7 @@ function startUpdateWatcher(){
     if(shown || document.hidden) return;
     try{
       const r = await fetch(location.pathname + '?chk=' + Date.now(), { cache:'no-store' });
-      const m = (await r.text()).match(/const BUILD = 'b20261218-164500']+)'/);
+      const m = (await r.text()).match(/const BUILD = '([^']+)'/);
       if(m && m[1] !== BUILD) showBanner();
     }catch(e){}
   };
