@@ -3643,11 +3643,13 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
         });
         if(error) throw error;
         const fmtTime = v=> v ? new Date(v).toLocaleString('ko-KR',{hour12:false}) : '';
+        // 모델 열은 딩톡 형식 (예: iphone18pro 512GB burgundy kr spec / iphone duo 256GB night sky kr spec)
+        const dm = r=>{ if(!r.model) return ''; const mdl = /duo/i.test(r.model) ? 'iphone duo' : String(r.model).toLowerCase().replace(/\s+/g,''); return [mdl, r.capacity, (r.color||'').toLowerCase(), 'kr spec'].filter(Boolean).join(' '); };
         const sheets = [
           ['알바기록', (data.sessions||[]).map(r=>({'생성일시':fmtTime(r.created_at),'매장':r.store_name,'알바명':r.alba_name,'상태':r.status==='done'?'완료':'진행중','주문번호':r.orders||'','도착':r.arrive_time||'','완료':r.complete_time||'','제출내용(계좌/보고)':r.note||'','완료일시':fmtTime(r.completed_at),'송금완료':r.paid?'Y':'','송금일시':fmtTime(r.paid_at),'송금처리자':r.paid_by_name||''}))],
-          ['알바품목', (data.session_items||[]).map(r=>({'생성일시':fmtTime(r.created_at),'매장':r.store_name,'알바명':r.alba_name,'모델':r.model,'용량':r.capacity||'','색상':r.color||'','수량':r.qty}))],
-          ['구매기록', (data.purchases||[]).map(r=>({'구매일':r.purchase_date,'매장':r.store_name,'입력자':r.buyer_name||'','모델':r.model,'용량':r.capacity||'','색상':r.color||'','수량':r.qty,'카드회사':r.card_company||'','카드끝4자리':r.card_last4||'','메모':r.note||'','입력일시':fmtTime(r.created_at),'취소됨':r.voided?'Y':''}))],
-          ['공급업체', (data.supplier_orders||[]).map(r=>({'받은날짜':r.received_date,'공급업체':r.company_name,'입력자':r.buyer_name||'','모델':r.model,'용량':r.capacity||'','색상':r.color||'','수량':r.qty,'단가(원)':r.unit_price===null||r.unit_price===undefined?'':Number(r.unit_price),'금액(원)':r.amount===null?'':Number(r.amount),'명세서ID':r.batch_id||'','메모':r.note||'','입력일시':fmtTime(r.created_at),'취소됨':r.voided?'Y':''}))],
+          ['알바품목', (data.session_items||[]).map(r=>({'생성일시':fmtTime(r.created_at),'매장':r.store_name,'알바명':r.alba_name,'모델':dm(r),'용량':r.capacity||'','색상':r.color||'','수량':r.qty}))],
+          ['구매기록', (data.purchases||[]).map(r=>({'구매일':r.purchase_date,'매장':r.store_name,'입력자':r.buyer_name||'','모델':dm(r),'용량':r.capacity||'','색상':r.color||'','수량':r.qty,'카드회사':r.card_company||'','카드끝4자리':r.card_last4||'','메모':r.note||'','입력일시':fmtTime(r.created_at),'취소됨':r.voided?'Y':''}))],
+          ['공급업체', (data.supplier_orders||[]).map(r=>({'받은날짜':r.received_date,'공급업체':r.company_name,'입력자':r.buyer_name||'','모델':dm(r),'용량':r.capacity||'','색상':r.color||'','수량':r.qty,'단가(원)':r.unit_price===null||r.unit_price===undefined?'':Number(r.unit_price),'금액(원)':r.amount===null?'':Number(r.amount),'명세서ID':r.batch_id||'','메모':r.note||'','입력일시':fmtTime(r.created_at),'취소됨':r.voided?'Y':''}))],
           ['삭제된알바기록', (data.deleted_sessions||[]).map(r=>({'삭제일시':fmtTime(r.deleted_at),'삭제자':r.deleted_by_name||'','매장':r.store_name||'','알바명':r.alba_name||'','상태':r.status||'','생성일시':fmtTime(r.created_at),'제출내용':r.note||'','주문번호':r.orders||'','품목(원본)':r.items||''}))]
         ];
         const stamp = new Date().toISOString().slice(0,10);
@@ -4518,7 +4520,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261218-171500';
+const BUILD = 'b20261218-173000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
