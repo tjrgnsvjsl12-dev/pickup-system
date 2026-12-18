@@ -1298,6 +1298,14 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
     sel.appendChild(h('option',{value:newValue,text:newText}));
   }
   const itemName = raw => { const m = onlineModelParts(raw); return [m.model,m.cap,m.color].filter(Boolean).join(' ') || String(raw||'(모델 없음)'); };
+  // 내보내기용 모델명: 항상 딩톡 형식 (예: iphone17promax 1TB silver kr spec / iphone duo 256GB night sky kr spec)
+  const dingModel = raw => { raw = String(raw||'').replace(/\s+/g,' ').trim(); if(!raw) return '';
+    const m = raw.match(/^(iphone\s*duo|iphone\s*\d+\s*(?:pro\s*max|promax|pro|plus|air|mini|e)?)(?![a-z])\s*(.*)$/i);
+    if(!m) return /kr spec$/i.test(raw) ? raw : raw+' kr spec';
+    const base = /duo/i.test(m[1]) ? 'iphone duo' : m[1].toLowerCase().replace(/\s+/g,'');
+    const capM = m[2].match(/(\d+)\s*(tb|gb)/i); const cap = capM ? capM[1]+capM[2].toUpperCase() : '';
+    const color = m[2].replace(/(\d+)\s*(tb|gb)/i,'').replace(/\b(kr|spec)\b/ig,'').replace(/\s+/g,' ').trim().toLowerCase();
+    return [base,cap,color,'kr spec'].filter(Boolean).join(' '); };
   const stageLabel = v => v==='송장 대기' ? '배송 전' : v;
 
   function onlineModelParts(raw){
@@ -1963,7 +1971,7 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
         const all=[]; for(let off=0; off<5000; off+=500){ const { data, error } = await sb.rpc('online_pickup_list',{ p_status:fStatus||null, p_company:fCompany||null, p_q:q.value.trim()||null, p_limit:500, p_offset:off }); if(error) throw error; all.push(...(data||[])); if(!data||data.length<500) break; }
         if(!all.length){ cnt.textContent='내보낼 내역이 없습니다'; return; }
         const X = await loadSheetJS(); const wb = X.utils.book_new();
-        const rows = all.map(r=>{ const mp = onlineModelParts(r.model_raw||''); return {'주문번호':r.order_no,'회사':r.company||'','모델':mp.model||r.model_raw||'','용량':mp.cap||'','색상':mp.color||'','수량':r.qty,'주문일':r.order_date||'','상태':r.done_at?'픽업 완료':'픽업 대기','픽업일시':onlineTime(r.done_at),'처리자':r.done_by||'','딩톡 제출':r.done_at?(r.ding_at?'올림':'안 올림'):'','사무실':r.office||''}; });
+        const rows = all.map(r=>{ const mp = onlineModelParts(r.model_raw||''); return {'주문번호':r.order_no,'회사':r.company||'','모델':dingModel(r.model_raw)||r.model_raw||'','용량':mp.cap||'','색상':mp.color||'','수량':r.qty,'주문일':r.order_date||'','상태':r.done_at?'픽업 완료':'픽업 대기','픽업일시':onlineTime(r.done_at),'처리자':r.done_by||'','딩톡 제출':r.done_at?(r.ding_at?'올림':'안 올림'):'','사무실':r.office||''}; });
         const ws = X.utils.json_to_sheet(rows); X.utils.book_append_sheet(wb, ws, '픽업 주문');
         X.writeFile(wb, 'pickup_orders_'+(fStatus==='wait'?'대기':fStatus==='done'?'완료':'전체')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
       }catch(e){ cnt.className='err'; cnt.textContent = e.message==='xlsx' ? t('backupLibFail') : (e.message||String(e)); }
@@ -2504,7 +2512,7 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
       if(!list.length){ outMsg.textContent = '표에 내보낼 내용이 없습니다.'; return; }
       try{
         const X = await loadSheetJS();
-        const data = list.map((r,i)=>{ const f = r.info||{}; return {'번호':i+1,'운송장번호':r.tracking,'주문코드':f.order_no||'','모델':modelText(r),'수량(대)':r.qty||'','회사':f.company||'','배송지':f.ship_to||'','수령 사무실':r.office||'','상태':STATUS[r.status][0]+(r.msg?' · '+r.msg:'')}; });
+        const data = list.map((r,i)=>{ const f = r.info||{}; return {'번호':i+1,'운송장번호':r.tracking,'주문코드':f.order_no||'','모델':dingModel(r.info&&r.info.model_raw),'수량(대)':r.qty||'','회사':f.company||'','배송지':f.ship_to||'','수령 사무실':r.office||'','상태':STATUS[r.status][0]+(r.msg?' · '+r.msg:'')}; });
         const ws = X.utils.json_to_sheet(data); ws['!cols'] = [{wch:6},{wch:18},{wch:14},{wch:34},{wch:9},{wch:8},{wch:8},{wch:12},{wch:30}];
         const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, '수령 스캔');
         const d = new Date(Date.now()+9*3600*1000).toISOString();
@@ -2552,7 +2560,7 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
         X.utils.book_append_sheet(wb, s1, '딩톡용');
         // 시트2: 대조·기록용 상세
         const head = ['제출일시','운송장번호','주문번호','택배사','모델','용량','색상','수량(대)','회사','배송지'];
-        const rows = list.map(r=>{ const mp = onlineModelParts(r.model_raw||''); return [fmt(r.received_at), String(r.tracking), r.order_no||'', r.carrier||'', mp.model||'', mp.cap||'', mp.color||'', r.qty, r.company||'', r.ship_to||'']; });
+        const rows = list.map(r=>{ const mp = onlineModelParts(r.model_raw||''); return [fmt(r.received_at), String(r.tracking), r.order_no||'', r.carrier||'', dingModel(r.model_raw), mp.cap||'', mp.color||'', r.qty, r.company||'', r.ship_to||'']; });
         const s2 = X.utils.aoa_to_sheet([head].concat(rows));
         s2['!cols'] = [{wch:20},{wch:18},{wch:14},{wch:12},{wch:18},{wch:8},{wch:12},{wch:8},{wch:10},{wch:10}];
         X.utils.book_append_sheet(wb, s2, '상세');
@@ -2786,7 +2794,7 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
     const pick = ()=> rows.filter(r=>(!sel.value || r.company===sel.value) && (!msel.value || ymOf(r)===msel.value)
       && (!ssel.value || (ssel.value==='done' ? r.stage==='배송완료' : r.stage!=='배송완료'))
       && (!dfrom.value || (rdate(r) && rdate(r)>=dfrom.value)) && (!dto.value || (rdate(r) && rdate(r)<=dto.value)));
-    const toRow = r=>{ const mp = onlineModelParts(r.model_raw||''); return {'회사':r.company,'주문번호':r.order_no,'운송장번호':r.tracking||'','상태':stageLabel(r.stage),'모델':mp.model||r.model_raw||'','용량':mp.cap||'','색상':mp.color||'','수량':r.qty,'배송지':r.ship_to||'','주문일':r.order_date||'','도착예정':r.window_text||'','카드끝4자리':r.card_last4||'','수령일시':onlineTime(r.received_at),'수령자':r.received_by||'','수령방식':r.receipt_source?(r.receipt_source==='scan'?'현장 스캔':srcLabel(r.receipt_source)):'','주문기록':r.no_order_record?'없음(딩톡 가져옴)':''}; };
+    const toRow = r=>{ const mp = onlineModelParts(r.model_raw||''); return {'회사':r.company,'주문번호':r.order_no,'운송장번호':r.tracking||'','상태':stageLabel(r.stage),'모델':dingModel(r.model_raw)||r.model_raw||'','용량':mp.cap||'','색상':mp.color||'','수량':r.qty,'배송지':r.ship_to||'','주문일':r.order_date||'','도착예정':r.window_text||'','카드끝4자리':r.card_last4||'','수령일시':onlineTime(r.received_at),'수령자':r.received_by||'','수령방식':r.receipt_source?(r.receipt_source==='scan'?'현장 스캔':srcLabel(r.receipt_source)):'','주문기록':r.no_order_record?'없음(딩톡 가져옴)':''}; };
     bx.onclick = async ()=>{
       err.className='err hidden';
       const data = pick(); if(!data.length){ err.textContent='내보낼 내역이 없습니다'; err.className='err'; return; }
@@ -2803,7 +2811,7 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
         const monthly = Object.values(mm).sort((a,b)=> a.ym<b.ym?1:a.ym>b.ym?-1:(a.co<b.co?-1:1)).map(o=>({'주문한 달':o.ym,'회사':o.co,'주문(건)':o.n,'주문(대)':o.u,'배송 전(건)':o.bn,'배송중(건)':o.wn,'배송완료(건)':o.dn,'배송완료(대)':o.du,'아직 안 온(건)':o.bn+o.wn,'아직 안 온(대)':o.bu+o.wu,'완료율(%)':o.n?Math.round(o.dn/o.n*100):0}));
         if(monthly.length) addSheet('월별정리', monthly);
         // 품목별: 선택한 범위(회사·달) 전체 / 월별품목: 회사 선택만 반영해 달×품목
-        const itemAgg = (list, withYm)=>{ const o = {}; list.forEach(r=>{ const k = (withYm?ymOf(r)+'|':'')+itemName(r.model_raw); const x = o[k] = o[k] || {ym:ymOf(r),item:itemName(r.model_raw),n:0,u:0,b:0,w:0,d:0}; const q = r.qty||0; x.n++; x.u+=q; if(r.stage==='배송완료') x.d+=q; else if(r.stage==='배송중') x.w+=q; else x.b+=q; }); return Object.values(o); };
+        const itemAgg = (list, withYm)=>{ const o = {}; list.forEach(r=>{ const k = (withYm?ymOf(r)+'|':'')+itemName(r.model_raw); const x = o[k] = o[k] || {ym:ymOf(r),item:dingModel(r.model_raw)||itemName(r.model_raw),n:0,u:0,b:0,w:0,d:0}; const q = r.qty||0; x.n++; x.u+=q; if(r.stage==='배송완료') x.d+=q; else if(r.stage==='배송중') x.w+=q; else x.b+=q; }); return Object.values(o); };
         const fmtItem = (x, withYm)=>Object.assign(withYm?{'주문한 달':x.ym}:{}, {'품목':x.item,'주문(건)':x.n,'주문(대)':x.u,'배송 전(대)':x.b,'배송중(대)':x.w,'배송완료(대)':x.d,'아직 안 온(대)':x.b+x.w});
         const items1 = itemAgg(data,false).sort((a,b)=>b.u-a.u); if(items1.length) addSheet('품목별', items1.map(x=>fmtItem(x,false)));
         const items2 = itemAgg(base,true).sort((a,b)=> a.ym<b.ym?1:a.ym>b.ym?-1:b.u-a.u); if(items2.length) addSheet('월별품목', items2.map(x=>fmtItem(x,true)));
@@ -2822,7 +2830,7 @@ window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawX
       const data = pick(); if(!data.length){ err.textContent='내보낼 내역이 없습니다'; err.className='err'; return; }
       const st = onlineStats(data);
       const th = '<tr>'+['회사','주문번호','운송장번호','상태','모델','용량','색상','수량','배송지','주문일','수령일시','수령자','수령방식'].map(x=>'<th>'+x+'</th>').join('')+'</tr>';
-      const tr = data.map(r=>'<tr>'+[r.company,r.order_no,r.tracking||'',stageLabel(r.stage),onlineModelParts(r.model_raw||'').model||'',onlineModelParts(r.model_raw||'').cap||'',onlineModelParts(r.model_raw||'').color||'',r.qty,r.ship_to||'',r.order_date||'',onlineTime(r.received_at),r.received_by||'',r.receipt_source?(r.receipt_source==='scan'?'현장 스캔':srcLabel(r.receipt_source)+(r.no_order_record?' (주문 기록 없음)':'')):''].map(x=>'<td>'+onlineEsc(x)+'</td>').join('')+'</tr>').join('');
+      const tr = data.map(r=>'<tr>'+[r.company,r.order_no,r.tracking||'',stageLabel(r.stage),dingModel(r.model_raw||''),onlineModelParts(r.model_raw||'').cap||'',onlineModelParts(r.model_raw||'').color||'',r.qty,r.ship_to||'',r.order_date||'',onlineTime(r.received_at),r.received_by||'',r.receipt_source?(r.receipt_source==='scan'?'현장 스캔':srcLabel(r.receipt_source)+(r.no_order_record?' (주문 기록 없음)':'')):''].map(x=>'<td>'+onlineEsc(x)+'</td>').join('')+'</tr>').join('');
       const sm = Object.keys(st).sort().map(c=>'<tr><td>'+onlineEsc(c)+'</td><td>'+st[c].total+'건 / '+st[c].tu+'대</td><td>'+st[c].done+'건 / '+st[c].du+'대</td><td>'+st[c].wait+'건</td><td>'+st[c].nt+'건</td></tr>').join('');
       const w = window.open('','_blank');
       if(!w){ err.textContent='팝업이 차단되었습니다. 팝업을 허용해 주세요.'; err.className='err'; return; }
@@ -4510,7 +4518,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261218-164500';
+const BUILD = 'b20261218-171500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
