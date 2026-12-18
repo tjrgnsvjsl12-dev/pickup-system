@@ -3879,6 +3879,11 @@ window.IM={S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer
         : await sb.rpc('add_supplier_order', params);
       btn.disabled=false; btn.textContent = ed ? t('editDone') : t('addSupplier');
       if(error){ err.textContent = error.message; err.className='err'; return; }
+      // 명세서(여러 줄)에 속한 줄의 업체명을 바꾸면 같은 명세서 전체의 업체명도 함께 바꾼다
+      if(ed && ed.batch_id && params.p_company_name !== (ed.company_name||'').trim()){
+        const { error: e2 } = await sb.rpc('rename_supplier_batch', { p_batch_id: ed.batch_id, p_company_name: params.p_company_name });
+        if(e2){ err.textContent = e2.message; err.className='err'; return; }
+      }
       editingSupplier = null;
       if(editFromAll){ editFromAll = false; supplierTab = 'all'; }
       drawDashboard();
@@ -4499,7 +4504,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261201-170500';
+const BUILD = 'b20261218-153000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
