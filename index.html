@@ -153,6 +153,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 .im-root .box{padding:10px 13px;border-radius:9px;margin:8px 0}
 .im-root .err{background:var(--bad-s);color:var(--bad);font-size:13px;margin:8px 0}.im-root .okb{background:var(--ok-s);color:var(--ok)}.im-root .wr{background:var(--warn-s);color:var(--warn)}
 .im-root .scan{font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums;padding:14px}
+.im-root .curm{padding:10px 12px;border-radius:9px;background:var(--ok-s);color:var(--ok);font-weight:700;font-size:15px;margin-bottom:10px}.im-root .curm.no{background:var(--bad-s);color:var(--bad)}.im-root .sumline{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.im-root .im-chip.k{font-size:13px;padding:4px 11px}
 .im-root .scan.flash{background:var(--bad-s);border-color:var(--danger)}
 .im-root .big{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
 .im-root .im-chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--chip);color:var(--fg)}
@@ -926,7 +927,7 @@ const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'
 const opt=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('');
 
 async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
-function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep();if(t==='led')loadLed()}
+function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];S.smap=(t==='in'&&lsGet('imei_smap_in'))||{};render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep();if(t==='led')loadLed()}
 function render(){
  const T=[['in','입고'],['out','출고'],['xfer','이관'],['stock','재고'],['rep','출고 현황'],['led','수불'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
  root.innerHTML=`<div class="tabs">${T.map(([k,n])=>`<div class="tab${S.tab===k?' active':''}" onclick="IM.setTab('${k}')">${n}</div>`).join('')}</div><div id="body"></div>`;
@@ -935,13 +936,17 @@ function render(){
 /* ---------- 입고 / 출고 공통 스캔 ---------- */
 function d(k,def){return S.draft[k]!==undefined?S.draft[k]:def}
 function sd(k,v){S.draft[k]=v;lsSet('imei_draft',S.draft)}
-function scanBox(){return `<div class="im-card"><label class="l">IMEI 스캔 (15자리 숫자만 받습니다)</label><input id="sc" class="scan" inputmode="numeric" autocomplete="off" placeholder="여기에 스캔" oninput="IM.onScan(this)" onkeydown="if(event.key==='Enter')IM.onScan(this,true)">
+function scanBox(){return `<div class="im-card">${S.tab==='in'?'<div id="curm" class="curm"></div>':''}<label class="l">IMEI 스캔 (15자리 숫자만 받습니다)</label><input id="sc" class="scan" inputmode="numeric" autocomplete="off" placeholder="여기에 스캔" oninput="IM.onScan(this)" onkeydown="if(event.key==='Enter')IM.onScan(this,true)">
  <div class="im-row" style="margin-top:10px;align-items:center"><div><span class="big" id="cnt">${S.scans.length}</span> <span class="mut">대</span></div><div id="msg" class="small"></div>
  <button class="fix" onclick="IM.undoLast()">마지막 취소</button><button class="fix bad" onclick="IM.clearScans()">전체 지움</button></div>
  <div class="small mut" style="margin-top:6px">붙여넣기도 가능합니다(줄바꿈 구분). 임시 저장되어 새로고침해도 남습니다.</div>
  <div style="margin-top:12px"><label class="l">여러 개 한꺼번에 붙여넣기 (엑셀에서 IMEI 세로로 복사 → 여기에 붙여넣기)</label><textarea id="bulk" rows="5" placeholder="엑셀에서 IMEI 열을 복사해 붙여넣으면 바로 검사해서 추가합니다" onpaste="setTimeout(()=>IM.bulkAdd(),50)"></textarea><div class="im-row" style="margin-top:6px;align-items:center"><button class="sm fix" onclick="IM.bulkAdd()">추가</button><span id="bmsg" class="small"></span></div><div id="bbad"></div></div>
- <div class="list" id="lst" style="margin-top:10px"></div></div>`}
-function drawList(){const l=$('#lst');if(!l)return;l.innerHTML=S.scans.slice().reverse().slice(0,200).map((x,i)=>`<div><span>${esc(x)}</span><span class="mut">${S.scans.length-i}</span></div>`).join('')||'<div class="mut">아직 없습니다</div>';$('#cnt').textContent=S.scans.length}
+ <div class="sumline" id="sumline"></div><div class="list" id="lst" style="margin-top:10px"></div></div>`}
+const shortM=r=>String(r||'').replace(/^iphone[0-9a-z]*(?: duo)? /,'').replace(/\s*kr spec$/,'');
+function curRaw(){const m=d('im',''),cap=d('icap',''),col=d('icol','');return m&&cap&&col?m+' '+cap+' '+col+' kr spec':''}
+function curM(foc){const e=$('#curm');if(!e)return;const r=curRaw();e.className='curm'+(r?'':' no');e.textContent=r?'지금 스캔 중 ▶ '+rawName(r):'위에서 모델·용량·색상을 먼저 선택하세요';if(foc&&r){const i=$('#sc');if(i)i.focus()}}
+function sumHtml(){const c={},order=[];S.scans.forEach(v=>{const r=S.smap[v]||curRaw()||'(모델 미지정)';if(!(r in c)){c[r]=0;order.push(r)}c[r]++});return order.map(r=>`<span class="im-chip g k">${esc(r==='(모델 미지정)'?r:shortM(r))} · ${c[r]}대</span>`).join('')}
+function drawList(){const l=$('#lst');if(!l)return;const inT=S.tab==='in';l.innerHTML=S.scans.slice().reverse().slice(0,200).map((x,i)=>`<div><span>${esc(x)}${inT&&S.smap[x]?` <span class="mut small">${esc(shortM(S.smap[x]))}</span>`:''}</span><span class="mut">${S.scans.length-i}</span></div>`).join('')||'<div class="mut">아직 없습니다</div>';$('#cnt').textContent=S.scans.length;const sl=$('#sumline');if(sl)sl.innerHTML=inT?sumHtml():''}
 function note(t,c){const m=$('#msg');if(m){m.className='small';m.style.color=c==='r'?'var(--bad)':'var(--ok)';m.textContent=t}}
 async function tryAdd(v){
  v=v.trim();if(!v)return false;
@@ -949,12 +954,14 @@ async function tryAdd(v){
  if(!luhn(v)){bad('검산 불일치(잘못 읽힘): '+v);return false}
  if(S.scans.includes(v)){bad('이미 스캔함: '+v);return false}
  if(S.tab==='out'||S.tab==='xfer'){try{const r=await rpc('imei_out_check',{p_company:S.tab==='out'?d('oc',''):d('xf',''),p_imeis:[v]});if(r[0]&&!r[0].ok&&!(S.tab==='out'&&d('oam',false)&&r[0].reason==='입고 기록이 없습니다')){bad(r[0].reason+': '+v);return false}}catch(e){bad('확인 실패: '+(e.message||e));return false}}
+ if(S.tab==='in'){const r=curRaw();if(!r){bad('모델·용량·색상을 먼저 선택하세요');return false}S.smap[v]=r;lsSet('imei_smap_in',S.smap)}
  S.scans.push(v);lsSet('imei_scans_'+S.tab,S.scans);beep(true);note('✔ '+v,'g');drawList();return true}
 function bad(t){beep(false);note('✖ '+t,'r');const i=$('#sc');if(i){i.classList.add('flash');setTimeout(()=>i.classList.remove('flash'),500)}}
 let busy=false;
 async function onScan(el,force){const v=el.value.trim();if(busy)return;if(v.length>=15||(force&&v)){busy=true;el.value='';await tryAdd(v);busy=false;el.focus()}}
 async function bulkAdd(){
  const ta=$('#bulk');const raw=ta.value;if(!raw.trim())return;
+ if(S.tab==='in'&&!curRaw()){const m=$('#bmsg');m.style.color='var(--bad)';m.textContent='모델·용량·색상을 먼저 선택하세요';return}
  const toks=raw.split(/[\s,;\t"']+/).map(x=>x.trim()).filter(Boolean);
  const bad=[];const good=[];const seen=new Set(S.scans);
  for(const v of toks){
@@ -966,12 +973,13 @@ async function bulkAdd(){
  if((S.tab==='out'||S.tab==='xfer')&&good.length){
   try{ok=[];for(let k=0;k<good.length;k+=500){const r=await rpc('imei_out_check',{p_company:S.tab==='out'?d('oc',''):d('xf',''),p_imeis:good.slice(k,k+500)});r.forEach(x=>{if(x.ok||(S.tab==='out'&&d('oam',false)&&x.reason==='입고 기록이 없습니다'))ok.push(x.imei);else bad.push([x.imei,x.reason])})}}
   catch(e){$('#bmsg').textContent='확인 실패: '+(e.message||e);return}}
+ if(S.tab==='in'){const r=curRaw();ok.forEach(v=>{S.smap[v]=r});lsSet('imei_smap_in',S.smap)}
  ok.forEach(v=>S.scans.push(v));lsSet('imei_scans_'+S.tab,S.scans);ta.value='';drawList();
  const m=$('#bmsg');m.style.color=bad.length?'var(--bad)':'var(--ok)';m.textContent=`추가 ${ok.length}건 · 제외 ${bad.length}건`;
  $('#bbad').innerHTML=bad.length?`<div class="box err small"><b>제외 ${bad.length}건</b><br>${bad.slice(0,100).map(x=>esc(x[0]+' — '+x[1])).join('<br>')}${bad.length>100?'<br>…':''}</div>`:'';
  beep(!bad.length)}
-function undoLast(){S.scans.pop();lsSet('imei_scans_'+S.tab,S.scans);drawList()}
-function clearScans(){if(!S.scans.length)return;if(!confirm(S.scans.length+'건을 모두 지울까요?'))return;S.scans=[];lsSet('imei_scans_'+S.tab,[]);drawList()}
+function undoLast(){const v=S.scans.pop();if(S.tab==='in'&&v){delete S.smap[v];lsSet('imei_smap_in',S.smap)}lsSet('imei_scans_'+S.tab,S.scans);drawList()}
+function clearScans(){if(!S.scans.length)return;if(!confirm(S.scans.length+'건을 모두 지울까요?'))return;S.scans=[];if(S.tab==='in'){S.smap={};lsSet('imei_smap_in',{})}lsSet('imei_scans_'+S.tab,[]);drawList()}
 function resBox(){const r=S.res;if(!r)return '';
  let h=`<div class="box ${r.saved?'okb':'wr'}"><b>${r.saved}대 ${S.tab==='in'?'입고':S.tab==='xfer'?'이관':'출고'} 저장</b>${r.batch_no?' · '+esc(r.batch_no):''}</div>`;
  if(r.summary&&r.summary.length)h+=`<div class="small">${r.summary.map(s=>esc(rawName(s.model_raw))+' × '+s.qty).join('<br>')}</div>`;
@@ -988,26 +996,33 @@ function drawIn(){
  <div><label class="l">창고</label><select onchange="IM.sd('iw',this.value)">${opt(['서울','부산'],w)}</select></div></div>
  <div class="im-row" style="margin-top:10px">
  <div><label class="l">모델</label><select onchange="IM.sd('im',this.value);IM.sd('icap','');IM.sd('icol','');IM.drawIn()"><option value="">선택</option>${LINEUP.map(x=>`<option value="${x[1]}" ${x[1]===m?'selected':''}>${x[0]}</option>`).join('')}</select></div>
- <div><label class="l">용량</label><select onchange="IM.sd('icap',this.value)">${opt(M?M[2]:[],cap,'선택')}</select></div>
- <div><label class="l">색상</label><select onchange="IM.sd('icol',this.value)">${opt(M?M[3]:[],col,'선택')}</select></div></div>
+ <div><label class="l">용량</label><select onchange="IM.sd('icap',this.value);IM.curM(true)">${opt(M?M[2]:[],cap,'선택')}</select></div>
+ <div><label class="l">색상</label><select onchange="IM.sd('icol',this.value);IM.curM(true)">${opt(M?M[3]:[],col,'선택')}</select></div></div>
  <div class="im-row" style="margin-top:10px"><div><label class="l">메모(선택)</label><input value="${esc(d('inote',''))}" onchange="IM.sd('inote',this.value)"></div>
  <button class="fix sm" onclick="IM.addSource()">+ 출처 추가</button></div>
- <div class="small mut" style="margin-top:6px">모델·용량·색상을 바꾸면 이어서 다른 모델을 스캔할 수 있습니다(스캔 목록은 저장 때 한 묶음이 됩니다).</div></div>
+ <div class="small mut" style="margin-top:6px">색상을 바꿔 가며 찍어도 됩니다. 찍는 순간의 모델이 각 IMEI에 기록되고, 저장하면 모델별로 자동으로 나뉩니다.</div></div>
  ${scanBox()}<div id="res">${resBox()}</div><button class="pri" id="sv" style="width:100%;min-height:48px" onclick="IM.saveIn()">입고 저장</button>`;
- drawList();$('#sc').focus()}
+ drawList();curM();$('#sc').focus()}
 async function addSource(){const n=prompt('새 출처 이름');if(!n)return;try{await rpc('imei_option_add',{p_kind:'source',p_value:n});const o=await rpc('imei_options_list');S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};sd('is',n.trim());drawIn()}catch(e){alert(e.message)}}
 async function saveIn(){
- const c=d('ic',''),w=d('iw','서울'),s=d('is',''),m=d('im',''),cap=d('icap',''),col=d('icol','');
- if(!s||!c||!m||!cap||!col){alert('출처·회사·모델·용량·색상을 모두 선택하세요');return}
+ const c=d('ic',''),w=d('iw','서울'),s=d('is','');
+ if(!s||!c){alert('출처와 회사를 선택하세요');return}
  if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
- const raw=m+' '+cap+' '+col+' kr spec';
+ const fb=curRaw(),groups=[],gi={};
+ for(const v of S.scans){const r=S.smap[v]||fb;if(!r){alert('모델이 기록되지 않은 IMEI가 있습니다. 위에서 모델·용량·색상을 선택한 뒤 다시 저장하세요.');return}
+  if(!(r in gi)){gi[r]=groups.length;groups.push({raw:r,imeis:[]})}groups[gi[r]].imeis.push(v)}
+ const lines=groups.map(g=>'· '+rawName(g.raw)+' : '+g.imeis.length+'대').join('\n');
+ if(!confirm('아래 내용으로 입고 저장합니다.\n\n'+c+' · '+w+' · '+s+'\n'+lines+'\n\n합계 '+S.scans.length+'대'))return;
  const b=$('#sv');b.disabled=true;
- try{const r=await rpc('imei_in_batch',{p_company:c,p_warehouse:w,p_source:s,p_model_raw:raw,p_imeis:S.scans,p_note:d('inote','')||null});
-  S.res=r;
-  // 저장된 것만 지우고, 제외된 것은 목록에 남겨 확인
-  const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));
-  if(r.saved)S.scans=[];lsSet('imei_scans_in',S.scans);if(!r.saved&&!(r.rejected||[]).length){}
-  drawIn()}catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
+ const agg={saved:0,batch_no:'',summary:[],notes:[],rejected:[]},nos=[];let fail='';
+ for(const g of groups){
+  try{const r=await rpc('imei_in_batch',{p_company:c,p_warehouse:w,p_source:s,p_model_raw:g.raw,p_imeis:g.imeis,p_note:d('inote','')||null});
+   agg.saved+=r.saved||0;if(r.batch_no)nos.push(r.batch_no);agg.summary=agg.summary.concat(r.summary||[]);agg.notes=agg.notes.concat(r.notes||[]);agg.rejected=agg.rejected.concat(r.rejected||[]);
+   const rej=new Set((r.rejected||[]).map(x=>x.imei));g.imeis.forEach(v=>{if(!rej.has(v)){S.scans=S.scans.filter(x=>x!==v);delete S.smap[v]}})}
+  catch(e){fail=(e.message||String(e));break}}
+ agg.batch_no=nos.join(', ');S.res=agg;lsSet('imei_scans_in',S.scans);lsSet('imei_smap_in',S.smap);
+ if(fail)alert('일부만 저장되었습니다: '+fail+'\n저장된 것은 목록에서 빠졌고, 나머지 스캔은 그대로 남아 있습니다.');
+ drawIn()}
 
 function drawOut(){
  const c=d('oc',''),w=d('ow','서울'),inv=d('oinv','');
@@ -1079,8 +1094,30 @@ async function openB(i){const b=S.batches[i];const u=await rpc('imei_batch_units
  <table style="margin-top:8px"><tr><th>모델</th><th class="n">수량</th></tr>${Object.entries(sum).map(([k,v])=>`<tr><td>${esc(rawName(k))}</td><td class="n">${v}</td></tr>`).join('')}</table>
  <div class="small mut" style="margin:10px 0 6px">딩톡 快速填報는 한 번에 200줄까지입니다. 아래 버튼을 순서대로 복사해 붙여넣으세요.</div>
  <div class="im-row" style="align-items:center">${chunks.map((c,k)=>`<button class="sm fix" onclick="IM.copyChunk(${k})">${k*200+1}~${k*200+c.length} 복사</button>`).join('')}<button class="sm fix" onclick="IM.dlB()">엑셀(CSV) 저장</button></div><div id="cm" class="small" style="color:var(--ok);min-height:20px"></div>
- <div class="im-row" style="margin-top:6px">${!b.voided&&!b.ding_at?`<button class="ok fix" onclick="IM.dingMark('${b.id}')">딩톡 제출 완료로 표시</button>`:''}${b.ding_at&&!b.voided?`<button class="sm fix" onclick="IM.dingUn('${b.id}')">제출 표시 해제</button>`:''}${!b.voided?`<button class="bad fix" onclick="IM.voidB('${b.id}')">이 배치 취소</button>`:`<span class="small mut">취소 사유: ${esc(b.void_reason||'')}</span>`}</div></div>`;
+ <div class="im-row" style="margin-top:6px">${!b.voided&&!b.ding_at?`<button class="ok fix" onclick="IM.dingMark('${b.id}')">딩톡 제출 완료로 표시</button>`:''}${b.ding_at&&!b.voided?`<button class="sm fix" onclick="IM.dingUn('${b.id}')">제출 표시 해제</button>`:''}${!b.voided?`<button class="bad fix" onclick="IM.voidB('${b.id}')">이 배치 취소</button>`:`<span class="small mut">취소 사유: ${esc(b.void_reason||'')}</span>`}${b.kind==='in'&&!b.voided?`<button class="fix" onclick="IM.fxOpen()">모델·색상 정정</button>`:''}</div><div id="fx"></div></div>`;
  $('#hv').scrollIntoView({behavior:'smooth'})}
+/* ---------- 입고 후 모델·색상 정정 ---------- */
+function fxOpen(){const {u}=S.view;S.fxSel=new Set();
+ $('#fx').innerHTML=`<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px"><div class="bold">모델·색상 정정</div>
+ <div class="small mut" style="margin:4px 0 8px">고칠 IMEI를 고르세요. 번호는 찍은 순서입니다. 범위로 한 번에 고를 수도 있습니다.</div>
+ <div class="im-row" style="align-items:center"><span class="small">앞에서</span><input id="fxa" inputmode="numeric" style="width:70px" placeholder="1"><span class="small">번부터</span><input id="fxb" inputmode="numeric" style="width:70px" placeholder="${u.length}"><span class="small">번까지</span><button class="sm fix" onclick="IM.fxRange()">선택</button><button class="sm fix" onclick="IM.fxAll(true)">전체</button><button class="sm fix" onclick="IM.fxAll(false)">해제</button></div>
+ <div class="list" style="margin-top:8px">${u.map((x,i)=>`<div><label style="display:flex;gap:8px;align-items:center;width:100%;margin:0"><input type="checkbox" style="width:auto" id="fxc${i}" onchange="IM.fxTog(${i},this.checked)"><span class="mut" style="min-width:32px">${i+1}</span><span>${esc(x.imei)}</span><span class="mut small">${esc(shortM(x.model_raw))}</span></label></div>`).join('')}</div>
+ <div style="margin-top:8px"><b id="fxn">0</b> <span class="small mut">대 선택됨 → 아래 모델로 변경</span></div>
+ <div class="im-row" style="margin-top:6px"><div><label class="l">모델</label><select id="fxm" onchange="IM.fxMod()"><option value="">선택</option>${LINEUP.map(x=>`<option value="${x[1]}">${x[0]}</option>`).join('')}</select></div><div><label class="l">용량</label><select id="fxcp"><option value="">선택</option></select></div><div><label class="l">색상</label><select id="fxcl"><option value="">선택</option></select></div></div>
+ <div class="im-row" style="margin-top:8px"><button class="pri" onclick="IM.fxApply()">정정 적용</button><span id="fxmsg" class="small"></span></div></div>`}
+function fxMod(){const M=LINEUP.find(x=>x[1]===$('#fxm').value);$('#fxcp').innerHTML=opt(M?M[2]:[],'','선택');$('#fxcl').innerHTML=opt(M?M[3]:[],'','선택')}
+function fxCnt(){$('#fxn').textContent=S.fxSel.size}
+function fxTog(i,on){on?S.fxSel.add(i):S.fxSel.delete(i);fxCnt()}
+function fxAll(on){S.fxSel=new Set();S.view.u.forEach((x,i)=>{const e=$('#fxc'+i);if(e)e.checked=on;if(on)S.fxSel.add(i)});fxCnt()}
+function fxRange(){const n=S.view.u.length;let a=parseInt($('#fxa').value)||1,b=parseInt($('#fxb').value)||n;if(a>b)[a,b]=[b,a];a=Math.max(1,a);b=Math.min(n,b);fxAll(false);for(let i=a-1;i<b;i++){S.fxSel.add(i);const e=$('#fxc'+i);if(e)e.checked=true}fxCnt()}
+async function fxApply(){const {b,u}=S.view;const m=$('#fxm').value,cp=$('#fxcp').value,cl=$('#fxcl').value,msg=$('#fxmsg');
+ if(!S.fxSel.size){msg.style.color='var(--bad)';msg.textContent='고칠 IMEI를 선택하세요';return}
+ if(!m||!cp||!cl){msg.style.color='var(--bad)';msg.textContent='모델·용량·색상을 모두 선택하세요';return}
+ const raw=m+' '+cp+' '+cl+' kr spec';
+ if(!confirm(S.fxSel.size+'대를 '+rawName(raw)+'(으)로 정정합니다.'+(b.ding_at?'\n\n딩톡에는 이미 제출된 건입니다. 딩톡 쪽도 따로 고쳐야 합니다.':'')))return;
+ try{const n=await rpc('imei_fix_model',{p_batch:b.id,p_imeis:[...S.fxSel].map(i=>u[i].imei),p_model_raw:raw});
+  await loadHist();const i=S.batches.findIndex(x=>x.id===b.id);if(i>=0){await openB(i)}else{$('#hv').innerHTML=''}
+  const mm=$('#cm');if(mm)mm.textContent=n+'대 정정했습니다'}catch(e){msg.style.color='var(--bad)';msg.textContent='정정하지 못했습니다: '+(e.message||e)}}
 async function copyChunk(k){const u=S.view.u.slice(k*200,k*200+200).map(x=>x.imei).join('\n');try{await navigator.clipboard.writeText(u);$('#cm').textContent=(k*200+1)+'~'+(k*200+u.split('\n').length)+' 복사했습니다'}catch(e){prompt('복사하세요',u)}}
 function dlB(){const {b,u}=S.view;csv([['IMEI','모델','수량','창고']].concat(u.map(x=>[x.imei,exportModel(x.model_raw),1,x.in_warehouse])),b.batch_no+'.csv')}
 async function dingMark(id){await rpc('imei_ding_mark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
@@ -1257,9 +1294,9 @@ async function impGo(){
   window.IMMM=mm;p.innerHTML=`<div class="box okb"><b>완료</b> · 새로 들어간 IMEI ${nu.toLocaleString()}대 (배치 ${nb}개)${up?' · 기존 출고분에 입고 정보 연결 '+up.toLocaleString()+'대':''}${lk?' · 기존 입고분에 출고 연결 '+lk.toLocaleString()+'대':''} · 이미 있어 건너뜀 ${sk.toLocaleString()}대</div>${mm.length?`<div class="box wr small"><b>회사가 서로 다른 IMEI ${mm.length.toLocaleString()}건</b> (입고 회사와 출고 회사가 다름 = 이관 후보) <button class="sm" onclick="IM.impMM()">목록 CSV</button></div>`:''}`;IMP=null}
  catch(e){p.innerHTML='<div class="box err">중간에 멈췄습니다: '+esc(e.message||e)+'<br>같은 파일을 다시 넣으면 이어서 처리됩니다(중복은 건너뜀).</div>';b.disabled=false}}
 
-function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];
+function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];S.smap=(S.tab==='in'&&lsGet('imei_smap_in'))||{};
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4540,7 +4577,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261218-180000';
+const BUILD = 'b20261222-100500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
