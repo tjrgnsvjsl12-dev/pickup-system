@@ -160,7 +160,51 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 .im-root .im-chip.g{background:var(--ok-s);color:var(--ok)}.im-root .im-chip.r{background:var(--bad-s);color:var(--bad)}.im-root .im-chip.w{background:var(--warn-s);color:var(--warn)}
 .im-root .list{max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:9px;font-variant-numeric:tabular-nums}
 .im-root .list div{display:flex;justify-content:space-between;padding:4px 10px;border-bottom:1px solid var(--border)}
+
+/* ===== 디자인 정리 v2 (2026-12-22): 글꼴 · 버튼 · 입력 · 배지 · 표 · 탭 · 카드 공통 규칙 ===== */
+:root{--r:10px;--shadow:0 1px 2px rgba(40,30,20,.05)}
+body{font-family:'Pretendard Variable',Pretendard,'Noto Sans KR','Noto Sans SC',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+table,.tile .tn,.sumhead .bignum,.im-root .big,.im-root .scan{font-variant-numeric:tabular-nums}
+.card,.im-root .im-card{box-shadow:var(--shadow);border-radius:14px}
+/* 버튼: 주요 / 보조 / 위험 — 높이·모서리·눌림 반응 통일 */
+button{transition:background-color .15s,border-color .15s,filter .15s,box-shadow .15s,transform .05s;line-height:1.25}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-primary,.btn-ghost,.btn-danger,.im-root button{min-height:40px;border-radius:var(--r)}
+.btn-sm,.im-root button.sm{min-height:32px;padding:6px 12px;font-size:12.5px}
+.btn-primary:hover:not(:disabled),.im-root button.pri:hover:not(:disabled),.im-root button.ok:hover:not(:disabled){filter:brightness(1.07)}
+.btn-ghost:hover:not(:disabled):not(.btn-primary),.im-root button:hover:not(:disabled):not(.pri):not(.ok):not(.bad){background:var(--surface-2)}
+.btn-danger:hover:not(:disabled),.im-root button.bad:hover:not(:disabled){background:color-mix(in srgb,var(--danger) 9%,transparent)}
+.btn-primary:disabled,.im-root button:disabled{opacity:.45;cursor:not-allowed}
+.qtybox button{min-height:0}
+.langsw button,.chip-btn,.monthchip{min-height:0}
+.langsw{flex:none;align-items:center}.langsw button{flex:none;white-space:nowrap;min-height:32px;padding:5px 11px;font-size:12.5px}.langsw .btn-primary{width:auto}
+.im-root .im-row>button{flex:none;min-width:0}
+/* 입력칸 */
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),select{min-height:42px}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
+input:focus,select:focus,textarea:focus,.im-root input:focus,.im-root select:focus,.im-root textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+/* 상태 배지: 크기·굵기 통일 */
+.pill,.statusbadge,.im-root .im-chip{font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;line-height:1.35;letter-spacing:0}
+.im-root .im-chip.k{font-size:13px;padding:4px 12px}
+/* 탭: 많아도 가로로 밀어서 볼 수 있게, 글자는 줄바꿈 없이 */
+.tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;white-space:nowrap;padding:10px 14px;font-size:13.5px;transition:color .15s,border-color .15s}
+.tab:hover:not(.active){color:var(--fg)}
+/* IMEI 표: 머리글 구분, 줄무늬, 마우스 올리면 강조, 머리글 고정 */
+.im-root table{border-collapse:separate;border-spacing:0}
+.im-root th{position:sticky;top:0;z-index:1;background:var(--surface-2);font-size:12px;font-weight:700;color:var(--muted);padding:9px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+.im-root td{padding:9px 8px}
+.im-root tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface-2) 55%,transparent)}
+.im-root tbody tr:hover td{background:var(--chip)}
+.im-root .list div:nth-child(even){background:color-mix(in srgb,var(--surface-2) 55%,transparent)}
+/* 화면에 따라 읽기 쉽게: 안내 문구는 작게 */
+.im-root .small.mut,.muted{line-height:1.5}
+@media (max-width:560px){body{padding:12px;padding-block:18px}.card,.im-root .im-card{padding:14px}.im-root .im-row>*{min-width:100px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -170,6 +214,8 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 <div id="app"></div>
 
 <script>
+// ---------- 글자 크기(가+): 100% → 110% → 125% ----------
+try{ const z = parseFloat(localStorage.getItem('pm_zoom')); if(z>1) document.body.style.zoom = z; }catch(e){}
 // ---------- escape in-app browsers (KakaoTalk etc.) ----------
 (function(){
   try{
@@ -776,7 +822,8 @@ function renderAdminView(){
   function langSwitcher(){
     return h('div',{class:'langsw'},[
       h('button',{class:'btn-ghost'+(lang==='ko'?' btn-primary':''), text:'한국어', onclick:()=>setLang('ko')}),
-      h('button',{class:'btn-ghost'+(lang==='zh'?' btn-primary':''), text:'中文', onclick:()=>setLang('zh')})
+      h('button',{class:'btn-ghost'+(lang==='zh'?' btn-primary':''), text:'中文', onclick:()=>setLang('zh')}),
+      h('button',{class:'btn-ghost',title:lang==='zh'?'字体大小':'글자 크기',text:lang==='zh'?'字+':'가+',onclick:()=>{ const cur = parseFloat(document.body.style.zoom)||1; const nx = cur<1.05?1.1:cur<1.15?1.25:1; document.body.style.zoom = nx===1?'':nx; try{ localStorage.setItem('pm_zoom', String(nx)); }catch(e){} }})
     ]);
   }
 
@@ -4581,7 +4628,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261222-103000';
+const BUILD = 'b20261222-111000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
