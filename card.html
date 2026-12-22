@@ -745,13 +745,19 @@ async function exportOrig(){
   const fm=getFmt();const zhOn=getZh();const zrows=[];
   const parts=(r)=>fm==='purpose'?[r.purpose]:fm==='memo'?[r.memo||r.purpose]:(r.purpose?(r.memo?[r.purpose,r.memo]:[r.purpose]):[]);
   for(const r of src.rows){const ps=parts(r).filter(Boolean);const txt=fm==='both'?ps.join(' / '):(ps[0]||'');if(txt&&r.row!=null){edits.push({r:r.row,c:nc,txt});if(zhOn)zrows.push({r:r.row,ps,fm})}}
+  const maxLen=Math.max(0,...src.aoa.map(r=>(r||[]).length));
+  const occ=c=>src.aoa.some(r=>String((r&&r[c])==null?'':r[c])!=='');
+  let lastC=nc;
   if(zhOn&&zrows.length){
    const zm=await zhMapFor(zrows.flatMap(z=>z.ps));if(zm===null)return;
-   const maxLen=Math.max(0,...src.aoa.map(r=>(r||[]).length));
-   const occ=c=>src.aoa.some(r=>String((r&&r[c])==null?'':r[c])!=='');
-   let nc2=nc+1;if(occ(nc2))nc2=Math.max(nc+1,maxLen);
+   let nc2=nc+1;if(occ(nc2))nc2=Math.max(nc+1,maxLen);lastC=nc2;
    edits.push({r:src.hdr,c:nc2,txt:'메모(中文)'});
    for(const z of zrows){const t=z.ps.map(x=>zm[nk(x)]||x).join(' / ');edits.push({r:z.r,c:nc2,txt:t})}}
+  /* 사용자(카드를 쓴 직원) 칸: 카드사 파일에는 카드번호만 있어서 누가 썼는지 알 수 없다 */
+  {const wu=src.rows.filter(r=>r.row!=null&&r.user);
+   if(wu.length){let nc3=lastC+1;if(occ(nc3))nc3=Math.max(lastC+1,maxLen);
+    edits.push({r:src.hdr,c:nc3,txt:'사용자(使用人)'});
+    for(const r of wu)edits.push({r:r.row,c:nc3,txt:r.user})}}
   const name=`${base}_${co}_${S.month}_용도기재`;
   const abs=edits.map(e=>({r:e.r+off[0],c:e.c+off[1],txt:e.txt}));
   if(src.b64&&meta.ext&&/^xlsx$/i.test(meta.ext)&&typeof JSZip!=='undefined'){
