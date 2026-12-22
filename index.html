@@ -203,6 +203,20 @@ input:focus,select:focus,textarea:focus,.im-root input:focus,.im-root select:foc
 .im-root .small.mut,.muted{line-height:1.5}
 @media (max-width:560px){body{padding:12px;padding-block:18px}.card,.im-root .im-card{padding:14px}.im-root .im-row>*{min-width:100px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 오늘 할 일 · 전체 검색 · 최근 모델 */
+.im-root .gsrch{display:flex;gap:8px;margin-bottom:10px}.im-root .gsrch input{flex:1;min-width:0}.im-root .gsrch button{flex:none}
+.im-root .gres{margin-bottom:12px}
+.im-root .tl{border-left:2px solid var(--border);margin:8px 0 2px 6px;padding-left:12px;font-size:13px;line-height:1.6}
+.im-root .tl b{font-weight:700}
+.im-root .home{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.im-root button.hc{display:block;background:var(--surface);color:var(--fg);width:100%;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--surface);cursor:pointer;min-height:84px}
+.im-root .hc .hn{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.im-root .hc .hl{font-size:13px;color:var(--muted);margin-top:2px}
+.im-root .hc.warn{border-color:color-mix(in srgb,#d9a441 70%,var(--border));background:color-mix(in srgb,#d9a441 11%,var(--surface))}
+.im-root .hc.good .hn{color:var(--success)}
+.im-root .hc:hover{border-color:var(--accent)}
+.im-root .recent{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.im-root .recent .rl{font-size:12px;color:var(--muted);margin-right:2px}
+.im-root .recent button{min-height:32px;padding:5px 12px;font-size:12.5px;border-radius:999px}
+
 /* ===== 알림(토스트)·확인창 ===== */
 .pm-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;flex-direction:column;gap:8px;width:min(440px,calc(100vw - 24px));pointer-events:none}
 .pm-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--fg);color:var(--bg);font-size:13.5px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.28);animation:pmIn .18s ease-out;white-space:pre-line}
@@ -985,7 +999,7 @@ const exportModel=raw=>{raw=String(raw||'').replace(/\s+/g,' ').trim();if(!raw)r
  if(m)rest=raw.slice(m[1].length+1);else{m=LINEUP.find(x=>low.startsWith(x[0].toLowerCase()+' '));if(m)rest=raw.slice(m[0].length+1)}
  if(!m)return /kr spec$/i.test(raw)?raw:raw+' kr spec';
  const w=rest.replace(/\s*kr spec$/i,'').trim().split(' ');return m[1]+' '+w[0].toUpperCase()+' '+w.slice(1).join(' ').toLowerCase()+' kr spec'};
-let S={tab:'in',opts:{company:[],source:[]},scans:[],draft:{},res:null,log:[],stock:[],batches:[],view:null,me:null};
+let S={tab:'home',opts:{company:[],source:[]},scans:[],draft:{},res:null,log:[],stock:[],batches:[],view:null,me:null};
 function luhn(p){if(!/^\d{15}$/.test(p))return false;let s=0;for(let i=1;i<=15;i++){let d=+p[15-i];if(i%2===0){d*=2;if(d>9)d-=9}s+=d}return s%10===0}
 let ac;function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=ok?880:220;g.gain.value=.08;o.start();o.stop(ac.currentTime+(ok?.06:.35))}catch(e){}}
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
@@ -994,11 +1008,11 @@ const fmt=t=>t?new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'
 const opt=(arr,sel,ph)=>(ph?`<option value="">${ph}</option>`:'')+arr.map(v=>`<option ${v===sel?'selected':''}>${esc(v)}</option>`).join('');
 
 async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
-function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];S.smap=(t==='in'&&lsGet('imei_smap_in'))||{};render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep();if(t==='led')loadLed()}
+function setTab(t){S.tab=t;S.res=null;S.log=[];S.scans=lsGet('imei_scans_'+t)||[];S.smap=(t==='in'&&lsGet('imei_smap_in'))||{};render();if(t==='stock')loadStock();if(t==='hist')loadHist();if(t==='rep')loadRep();if(t==='led')loadLed();if(t==='home')loadHome()}
 function render(){
- const T=[['in','입고'],['out','출고'],['xfer','이관'],['stock','재고'],['rep','출고 현황'],['led','수불'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
- root.innerHTML=`<div class="tabs">${T.map(([k,n])=>`<div class="tab${S.tab===k?' active':''}" onclick="IM.setTab('${k}')">${n}</div>`).join('')}</div><div id="body"></div>`;
- ({in:drawIn,out:drawOut,xfer:drawXfer,stock:drawStock,rep:drawRep,led:drawLed,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
+ const T=[['home','오늘'],['in','입고'],['out','출고'],['xfer','이관'],['stock','재고'],['rep','출고 현황'],['led','수불'],['hist','내역·딩톡'],['bak','백업·조회']];if(onlineHas('admin'))T.push(['imp','엑셀 가져오기']);
+ root.innerHTML=`<div class="gsrch"><input id="gq" inputmode="search" autocomplete="off" placeholder="전체 검색: IMEI(뒤 6자리 이상) · 주문번호 · 운송장 · 배치번호 · 인보이스" value="${esc(S.gq||'')}" onkeydown="if(event.key==='Enter')IM.gsearch()"><button class="pri" onclick="IM.gsearch()">검색</button></div><div id="gs" class="gres">${S.gh||''}</div><div class="tabs">${T.map(([k,n])=>`<div class="tab${S.tab===k?' active':''}" onclick="IM.setTab('${k}')">${n}</div>`).join('')}</div><div id="body"></div>`;
+ ({home:drawHome,in:drawIn,out:drawOut,xfer:drawXfer,stock:drawStock,rep:drawRep,led:drawLed,hist:drawHist,bak:drawBak,imp:drawImp})[S.tab]()}
 
 /* ---------- 입고 / 출고 공통 스캔 ---------- */
 function d(k,def){return S.draft[k]!==undefined?S.draft[k]:def}
@@ -1089,6 +1103,7 @@ function drawIn(){
  <div><label class="l">모델</label><select onchange="IM.sd('im',this.value);IM.sd('icap','');IM.sd('icol','');IM.drawIn()"><option value="">선택</option>${LINEUP.map(x=>`<option value="${x[1]}" ${x[1]===m?'selected':''}>${x[0]}</option>`).join('')}</select></div>
  <div><label class="l">용량</label><select onchange="IM.sd('icap',this.value);IM.curM(true)">${opt(M?M[2]:[],cap,'선택')}</select></div>
  <div><label class="l">색상</label><select onchange="IM.sd('icol',this.value);IM.curM(true)">${opt(M?M[3]:[],col,'선택')}</select></div></div>
+ ${recHtml()}
  <div class="im-row" style="margin-top:10px"><div><label class="l">메모(선택)</label><input value="${esc(d('inote',''))}" onchange="IM.sd('inote',this.value)"></div>
  <button class="fix sm" onclick="IM.addSource()">+ 출처 추가</button></div>
  <div class="small mut" style="margin-top:6px">색상을 바꿔 가며 찍어도 됩니다. 찍는 순간의 모델이 각 IMEI에 기록되고, 저장하면 모델별로 자동으로 나뉩니다.</div></div>
@@ -1112,6 +1127,7 @@ async function saveIn(){
    const rej=new Set((r.rejected||[]).map(x=>x.imei));g.imeis.forEach(v=>{if(!rej.has(v)){S.scans=S.scans.filter(x=>x!==v);delete S.smap[v]}})}
   catch(e){fail=(e.message||String(e));break}}
  agg.batch_no=nos.join(', ');S.res=agg;lsSet('imei_scans_in',S.scans);lsSet('imei_smap_in',S.smap);
+ if(agg.saved)recAdd(groups.map(g=>g.raw));
  drawIn();
  if(fail)toast('일부만 저장되었습니다: '+fail+'\n저장된 것은 목록에서 빠졌고, 나머지 스캔은 그대로 남아 있습니다.',{kind:'err'});
  else if(agg.saved)undoToast(agg.saved+'대 입고 저장했습니다',bids)}
@@ -1141,6 +1157,44 @@ async function saveOut(){
   const r=await rpc('imei_out_batch',{p_company:c,p_warehouse:w,p_invoice:d('oinv','')||null,p_imeis:S.scans,p_note:d('onote','')||null,p_allow_missing:am,p_model_raw:am?(d('omm','')+' '+d('omc','')+' '+d('omcol','')+' kr spec'):null});
   S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_out',S.scans);drawOut();if(r.saved)undoToast(r.saved+'대 출고 저장했습니다',[r.batch_id])}
  catch(e){toast('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.',{kind:'err'});b.disabled=false}}
+
+
+/* ---------- 오늘 할 일 (첫 화면) ---------- */
+const SK4='<div class="pm-skel" style="width:70%"></div><div class="pm-skel"></div><div class="pm-skel" style="width:85%"></div>';
+function drawHome(){$('#body').innerHTML='<div id="hm">'+SK4+'</div>'}
+async function loadHome(){const el=$('#hm');if(!el)return;
+ try{const t=await rpc('imei_today');if(S.tab!=='home'||!$('#hm'))return;
+  const card=(n,l,tab,cls)=>`<button class="hc ${cls||''}" onclick="IM.setTab('${tab}')"><div class="hn">${n}</div><div class="hl">${l}</div></button>`;
+  const pend=(n,q,l,tab)=>n>0?card(n+'건 · '+q+'대',l,tab,'warn'):card('없음',l,tab,'good');
+  let h='<div class="home">'
+   +pend(t.in_pend_b,t.in_pend_q,'딩톡에 아직 제출 안 한 입고','hist')
+   +pend(t.out_pend_b,t.out_pend_q,'딩톡에 아직 제출 안 한 출고','hist')
+   +(t.out_noinv_b>0?card(t.out_noinv_b+'건','인보이스 번호가 비어 있는 출고','hist','warn'):card('없음','인보이스 번호가 비어 있는 출고','hist','good'))
+   +(t.online_wait!=null?card(t.online_wait+'건','운송장은 있는데 아직 수령 안 된 온라인 주문','hist',t.online_wait>0?'warn':'good'):'')
+   +card(t.stock+'대','지금 재고','stock')
+   +card(t.today_in+' / '+t.today_out+'대','오늘 입고 / 출고','rep')
+   +'</div><div class="im-row" style="margin-top:14px"><button class="pri" style="flex:1;min-height:52px" onclick="IM.setTab(\'in\')">입고 스캔 시작</button><button class="pri" style="flex:1;min-height:52px" onclick="IM.setTab(\'out\')">출고 스캔 시작</button></div>';
+  el.innerHTML=h}catch(e){el.innerHTML='<div class="pm-empty">불러오지 못했습니다: '+esc(e.message||e)+'</div>'}}
+
+/* ---------- 전체 검색 (IMEI · 주문번호 · 운송장 · 배치번호 · 인보이스) ---------- */
+async function gsearch(){const q=($('#gq').value||'').trim();S.gq=q;const el=$('#gs');if(!el)return;
+ if(q.length<4){S.gh='';el.innerHTML='<div class="box wr small">4글자 이상 입력하세요 (IMEI는 뒤 6자리 이상)</div>';return}
+ el.innerHTML='<div class="im-card">'+SK4+'</div>';
+ try{const r=await rpc('imei_search',{p_q:q});let h='';
+  r.imeis.forEach(x=>{h+=`<div class="im-card"><b>${esc(x.imei)}</b> <span class="im-chip ${x.out_at?'g':'k'}">${x.out_at?'출고됨':'재고 있음'}</span><div class="small mut">${esc(x.company)} · ${esc(x.warehouse)} · ${esc(x.source||'')} · ${esc(rawName(x.model_raw))}</div>
+   <div class="tl"><div><b>입고</b> ${fmt(x.in_at)} · ${esc(x.in_batch_no)} · 딩톡 ${x.in_ding?'제출 '+fmt(x.in_ding):'미제출'}</div>${x.out_at?`<div><b>출고</b> ${fmt(x.out_at)} · ${esc(x.out_batch_no)}${x.invoice_no?' · 인보이스 '+esc(x.invoice_no):' · 인보이스 없음'} · 딩톡 ${x.out_ding?'제출 '+fmt(x.out_ding):'미제출'}</div>`:'<div class="mut">아직 출고되지 않았습니다</div>'}</div></div>`});
+  r.orders.forEach(x=>{const st=x.voided?'취소됨':(x.received_qty>=x.qty?'수령 완료':x.received_qty>0?'일부 수령 '+x.received_qty+'/'+x.qty:'수령 전');h+=`<div class="im-card"><b>주문 ${esc(x.order_no)}</b> <span class="im-chip ${x.voided?'':'g'}">${st}</span><div class="small mut">${esc(x.company||'')} · ${esc(rawName(x.model_raw))} × ${x.qty} · 주문일 ${esc(x.order_date||'')}</div><div class="tl"><div>애플 상태: ${esc(x.apple_status||'-')}</div><div>운송장: ${esc(x.tracking||'없음')}</div>${x.voided?`<div>취소 사유: ${esc(x.void_reason||'')}</div>`:''}</div></div>`});
+  if(r.batches.length)h+='<div class="im-card"><b>배치 '+r.batches.length+'건</b><div class="list" style="margin-top:6px">'+r.batches.map(b=>`<div><span>${esc(b.batch_no)} · ${esc(b.company)} · ${b.qty}대${b.invoice_no?' · '+esc(b.invoice_no):''}${b.voided?' · 취소':''}</span><span class="mut">${fmt(b.created_at)}</span></div>`).join('')+'</div></div>';
+  if(!h)h='<div class="box wr small">검색 결과가 없습니다</div>';
+  h='<div class="im-row" style="justify-content:flex-end;margin-bottom:6px"><button class="fix sm" onclick="IM.gclear()">검색 닫기</button></div>'+h;
+  S.gh=h;el.innerHTML=h}catch(e){el.innerHTML='<div class="box err small">'+esc(e.message||e)+'</div>'}}
+function gclear(){S.gq='';S.gh='';const q=$('#gq');if(q)q.value='';const el=$('#gs');if(el)el.innerHTML=''}
+
+/* ---------- 최근에 쓴 모델 (한 번 누르면 모델·용량·색상 자동 선택) ---------- */
+function recList(){return lsGet('imei_recent_models')||[]}
+function recAdd(raws){let l=recList();raws.slice().reverse().forEach(r=>{l=[r].concat(l.filter(x=>x!==r))});lsSet('imei_recent_models',l.slice(0,6))}
+function recUse(i){const r=recList().filter(r=>LINEUP.some(m=>r.startsWith(m[1]+' ')))[i];if(!r)return;const m=LINEUP.find(x=>r.startsWith(x[1]+' '));const rest=r.slice(m[1].length+1).replace(/\s*kr spec$/,'');const cap=m[2].find(c=>rest.startsWith(c+' '));if(!cap)return;const col=rest.slice(cap.length+1);sd('im',m[1]);sd('icap',cap);sd('icol',col);drawIn();curM(true)}
+function recHtml(){const l=recList().filter(r=>LINEUP.some(m=>r.startsWith(m[1]+' ')));return l.length?'<div class="recent"><span class="rl">최근 모델</span>'+l.map((r,i)=>`<button class="fix" onclick="IM.recUse(${i})">${esc(rawName(r))}</button>`).join('')+'</div>':''}
 
 /* ---------- 이관 (회사 간 이동) ---------- */
 function drawXfer(){
@@ -1391,8 +1445,8 @@ async function impGo(){
  catch(e){p.innerHTML='<div class="box err">중간에 멈췄습니다: '+esc(e.message||e)+'<br>같은 파일을 다시 넣으면 이어서 처리됩니다(중복은 건너뜀).</div>';b.disabled=false}}
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];S.smap=(S.tab==='in'&&lsGet('imei_smap_in'))||{};
- rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={toast,ask,saveInv,curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+ rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist();if(S.tab==='home')loadHome()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
+window.IM={gsearch,gclear,recUse,loadHome,toast,ask,saveInv,curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4673,7 +4727,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261222-120000';
+const BUILD = 'b20261222-131000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
