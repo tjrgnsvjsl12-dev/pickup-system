@@ -203,6 +203,26 @@ input:focus,select:focus,textarea:focus,.im-root input:focus,.im-root select:foc
 .im-root .small.mut,.muted{line-height:1.5}
 @media (max-width:560px){body{padding:12px;padding-block:18px}.card,.im-root .im-card{padding:14px}.im-root .im-row>*{min-width:100px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ===== 알림(토스트)·확인창 ===== */
+.pm-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;flex-direction:column;gap:8px;width:min(440px,calc(100vw - 24px));pointer-events:none}
+.pm-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--fg);color:var(--bg);font-size:13.5px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.28);animation:pmIn .18s ease-out;white-space:pre-line}
+.pm-toast.err{background:var(--danger);color:#fff}.pm-toast.ok{background:var(--success);color:#fff}
+.pm-toast span{flex:1}.pm-toast button{flex:none;min-height:30px;padding:4px 12px;font-size:12.5px;font-weight:700;border-radius:8px;border:1px solid rgba(255,255,255,.55);background:transparent;color:inherit;cursor:pointer}
+.pm-toast button:hover{background:rgba(255,255,255,.18)}
+.pm-toast i{flex:none;font-style:normal;opacity:.75;font-size:12px;min-width:16px;text-align:right}
+.pm-ovl{position:fixed;inset:0;z-index:10000;background:rgba(20,14,8,.5);display:flex;align-items:center;justify-content:center;padding:16px;animation:pmFade .15s}
+.pm-dlg{background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:16px;width:min(460px,100%);max-height:86vh;overflow:auto;padding:20px;box-shadow:0 16px 48px rgba(0,0,0,.35)}
+.pm-dlg h3{margin:0 0 10px;font-size:16px}.pm-dlg .pm-bd{font-size:14px;line-height:1.6;white-space:pre-line;color:var(--fg)}
+.pm-dlg textarea,.pm-dlg input{width:100%;margin-top:12px;box-sizing:border-box}
+.pm-dlg .pm-bt{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.pm-dlg .pm-bt button{min-height:40px;padding:8px 18px;border-radius:10px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--fg)}
+.pm-dlg .pm-bt .go{background:var(--accent);border-color:var(--accent);color:#fff}.pm-dlg .pm-bt .go.dg{background:var(--danger);border-color:var(--danger)}
+@keyframes pmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes pmFade{from{opacity:0}to{opacity:1}}
+/* 빈 화면·불러오는 중 */
+.pm-empty{padding:28px 12px;text-align:center;color:var(--muted);font-size:13.5px}
+.pm-skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--surface-2),var(--chip),var(--surface-2));background-size:200% 100%;animation:pmSk 1.2s linear infinite;margin:10px 0}
+@keyframes pmSk{from{background-position:200% 0}to{background-position:-200% 0}}
+
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&display=swap">
@@ -1026,7 +1046,31 @@ async function bulkAdd(){
  $('#bbad').innerHTML=bad.length?`<div class="box err small"><b>제외 ${bad.length}건</b><br>${bad.slice(0,100).map(x=>esc(x[0]+' — '+x[1])).join('<br>')}${bad.length>100?'<br>…':''}</div>`:'';
  beep(!bad.length)}
 function undoLast(){const v=S.scans.pop();if(S.tab==='in'&&v){delete S.smap[v];lsSet('imei_smap_in',S.smap)}lsSet('imei_scans_'+S.tab,S.scans);drawList()}
-function clearScans(){if(!S.scans.length)return;if(!confirm(S.scans.length+'건을 모두 지울까요?'))return;S.scans=[];if(S.tab==='in'){S.smap={};lsSet('imei_smap_in',{})}lsSet('imei_scans_'+S.tab,[]);drawList()}
+
+/* ---------- 알림·확인창 (브라우저 기본 창 대신 화면 안에서 표시) ---------- */
+function toast(msg,o){o=o||{};let box=document.querySelector('.pm-toasts');if(!box){box=document.createElement('div');box.className='pm-toasts';document.body.appendChild(box)}
+ const el=document.createElement('div');el.className='pm-toast'+(o.kind?' '+o.kind:'');const sp=document.createElement('span');sp.textContent=msg;el.appendChild(sp);
+ let tm,iv;const close=()=>{clearTimeout(tm);clearInterval(iv);el.remove()};
+ if(o.action){const bt=document.createElement('button');bt.textContent=o.action.label;bt.onclick=async()=>{close();try{await o.action.fn()}catch(e){toast(String(e&&e.message||e),{kind:'err'})}};el.appendChild(bt)}
+ const ms=o.ms||(o.kind==='err'?7000:3500);
+ if(o.action&&o.countdown){let n=Math.round(ms/1000);const c=document.createElement('i');c.textContent=n;el.appendChild(c);iv=setInterval(()=>{n--;c.textContent=Math.max(n,0)},1000)}
+ el.addEventListener('click',e=>{if(e.target===el||e.target===sp)close()});box.appendChild(el);tm=setTimeout(close,ms);return close}
+function ask(title,body,o){o=o||{};return new Promise(res=>{const ov=document.createElement('div');ov.className='pm-ovl';
+ const dlg=document.createElement('div');dlg.className='pm-dlg';dlg.setAttribute('role','dialog');
+ const h=document.createElement('h3');h.textContent=title;dlg.appendChild(h);
+ if(body){const b=document.createElement('div');b.className='pm-bd';b.textContent=body;dlg.appendChild(b)}
+ let inp=null;if(o.input){inp=document.createElement('textarea');inp.rows=2;inp.placeholder=o.input;dlg.appendChild(inp)}
+ const bt=document.createElement('div');bt.className='pm-bt';
+ const done=v=>{document.removeEventListener('keydown',kd,true);ov.remove();res(v)};
+ if(!o.single){const n=document.createElement('button');n.className='no';n.textContent=o.no||'취소';n.onclick=()=>done(o.input?null:false);bt.appendChild(n)}
+ const y=document.createElement('button');y.className='go ok'+(o.danger?' dg':'');y.textContent=o.yes||'확인';
+ y.onclick=()=>{if(inp){const v=inp.value.trim();if(!v){inp.focus();return}done(v)}else done(true)};bt.appendChild(y);dlg.appendChild(bt);
+ const kd=e=>{if(e.key==='Escape'){e.preventDefault();done(o.input?null:false)}else if(e.key==='Enter'&&!inp&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();y.click()}};
+ document.addEventListener('keydown',kd,true);ov.addEventListener('mousedown',e=>{if(e.target===ov&&!o.single)done(o.input?null:false)});
+ ov.appendChild(dlg);document.body.appendChild(ov);setTimeout(()=>(inp||y).focus(),30)})}
+function undoToast(msg,ids){const list=(ids||[]).filter(Boolean);if(!list.length){toast(msg,{kind:'ok'});return}
+ toast(msg,{kind:'ok',ms:10000,countdown:true,action:{label:'방금 저장 취소',fn:async()=>{for(const id of list)await rpc('imei_batch_void',{p_batch:id,p_reason:'저장 직후 취소(되돌리기)'});toast('방금 저장을 취소했습니다. 스캔은 다시 입력해야 합니다.',{kind:'ok'});if(typeof loadHist==='function'&&document.querySelector('#hv'))loadHist()}}})}
+async function clearScans(){if(!S.scans.length)return;if(!await ask('스캔 전체 지우기',S.scans.length+'건을 모두 지울까요?',{yes:'모두 지우기',danger:true}))return;S.scans=[];if(S.tab==='in'){S.smap={};lsSet('imei_smap_in',{})}lsSet('imei_scans_'+S.tab,[]);drawList()}
 function resBox(){const r=S.res;if(!r)return '';
  let h=`<div class="box ${r.saved?'okb':'wr'}"><b>${r.saved}대 ${S.tab==='in'?'입고':S.tab==='xfer'?'이관':'출고'} 저장</b>${r.batch_no?' · '+esc(r.batch_no):''}</div>`;
  if(r.summary&&r.summary.length)h+=`<div class="small">${r.summary.map(s=>esc(rawName(s.model_raw))+' × '+s.qty).join('<br>')}</div>`;
@@ -1050,26 +1094,27 @@ function drawIn(){
  <div class="small mut" style="margin-top:6px">색상을 바꿔 가며 찍어도 됩니다. 찍는 순간의 모델이 각 IMEI에 기록되고, 저장하면 모델별로 자동으로 나뉩니다.</div></div>
  ${scanBox()}<div id="res">${resBox()}</div><button class="pri" id="sv" style="width:100%;min-height:48px" onclick="IM.saveIn()">입고 저장</button>`;
  drawList();curM();$('#sc').focus()}
-async function addSource(){const n=prompt('새 출처 이름');if(!n)return;try{await rpc('imei_option_add',{p_kind:'source',p_value:n});const o=await rpc('imei_options_list');S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};sd('is',n.trim());drawIn()}catch(e){alert(e.message)}}
+async function addSource(){let n=await ask('출처 추가','새 출처 이름을 입력하세요.',{input:'예: 홍길동상회',yes:'추가'});if(!n)return;n=n.trim();try{await rpc('imei_option_add',{p_kind:'source',p_value:n});const o=await rpc('imei_options_list');S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};sd('is',n);drawIn()}catch(e){toast(e.message,{kind:'err'})}}
 async function saveIn(){
  const c=d('ic',''),w=d('iw','서울'),s=d('is','');
- if(!s||!c){alert('출처와 회사를 선택하세요');return}
- if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
+ if(!s||!c){toast('출처와 회사를 선택하세요',{kind:'err'});return}
+ if(!S.scans.length){toast('스캔한 IMEI가 없습니다',{kind:'err'});return}
  const fb=curRaw(),groups=[],gi={};
- for(const v of S.scans){const r=S.smap[v]||fb;if(!r){alert('모델이 기록되지 않은 IMEI가 있습니다. 위에서 모델·용량·색상을 선택한 뒤 다시 저장하세요.');return}
+ for(const v of S.scans){const r=S.smap[v]||fb;if(!r){toast('모델이 기록되지 않은 IMEI가 있습니다. 위에서 모델·용량·색상을 선택한 뒤 다시 저장하세요.',{kind:'err'});return}
   if(!(r in gi)){gi[r]=groups.length;groups.push({raw:r,imeis:[]})}groups[gi[r]].imeis.push(v)}
  const lines=groups.map(g=>'· '+rawName(g.raw)+' : '+g.imeis.length+'대').join('\n');
- if(!confirm('아래 내용으로 입고 저장합니다.\n\n'+c+' · '+w+' · '+s+'\n'+lines+'\n\n합계 '+S.scans.length+'대'))return;
+ if(!await ask('입고 저장 확인','아래 내용으로 입고 저장합니다.\n\n'+c+' · '+w+' · '+s+'\n'+lines+'\n\n합계 '+S.scans.length+'대',{yes:'저장'}))return;
  const b=$('#sv');b.disabled=true;
- const agg={saved:0,batch_no:'',summary:[],notes:[],rejected:[]},nos=[];let fail='';
+ const agg={saved:0,batch_no:'',summary:[],notes:[],rejected:[]},nos=[],bids=[];let fail='';
  for(const g of groups){
   try{const r=await rpc('imei_in_batch',{p_company:c,p_warehouse:w,p_source:s,p_model_raw:g.raw,p_imeis:g.imeis,p_note:d('inote','')||null});
-   agg.saved+=r.saved||0;if(r.batch_no)nos.push(r.batch_no);agg.summary=agg.summary.concat(r.summary||[]);agg.notes=agg.notes.concat(r.notes||[]);agg.rejected=agg.rejected.concat(r.rejected||[]);
+   agg.saved+=r.saved||0;if(r.batch_no)nos.push(r.batch_no);if(r.batch_id&&r.saved)bids.push(r.batch_id);agg.summary=agg.summary.concat(r.summary||[]);agg.notes=agg.notes.concat(r.notes||[]);agg.rejected=agg.rejected.concat(r.rejected||[]);
    const rej=new Set((r.rejected||[]).map(x=>x.imei));g.imeis.forEach(v=>{if(!rej.has(v)){S.scans=S.scans.filter(x=>x!==v);delete S.smap[v]}})}
   catch(e){fail=(e.message||String(e));break}}
  agg.batch_no=nos.join(', ');S.res=agg;lsSet('imei_scans_in',S.scans);lsSet('imei_smap_in',S.smap);
- if(fail)alert('일부만 저장되었습니다: '+fail+'\n저장된 것은 목록에서 빠졌고, 나머지 스캔은 그대로 남아 있습니다.');
- drawIn()}
+ drawIn();
+ if(fail)toast('일부만 저장되었습니다: '+fail+'\n저장된 것은 목록에서 빠졌고, 나머지 스캔은 그대로 남아 있습니다.',{kind:'err'});
+ else if(agg.saved)undoToast(agg.saved+'대 입고 저장했습니다',bids)}
 
 function drawOut(){
  const c=d('oc',''),w=d('ow','서울'),inv=d('oinv','');
@@ -1089,13 +1134,13 @@ function drawOut(){
  <button class="pri" id="sv" style="width:100%;min-height:48px" onclick="IM.saveOut()">출고 저장</button>`;
  if(c){drawList();$('#sc').focus()}}
 async function saveOut(){
- const c=d('oc',''),w=d('ow','서울');if(!c){alert('회사를 선택하세요');return}
- if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
+ const c=d('oc',''),w=d('ow','서울');if(!c){toast('회사를 선택하세요',{kind:'err'});return}
+ if(!S.scans.length){toast('스캔한 IMEI가 없습니다',{kind:'err'});return}
  const b=$('#sv');b.disabled=true;
- try{const am=!!d('oam',false);if(am&&(!d('omm','')||!d('omc','')||!d('omcol',''))){alert('입고 기록 없이 출고하려면 모델·용량·색상을 선택하세요');b.disabled=false;return}
+ try{const am=!!d('oam',false);if(am&&(!d('omm','')||!d('omc','')||!d('omcol',''))){toast('입고 기록 없이 출고하려면 모델·용량·색상을 선택하세요',{kind:'err'});b.disabled=false;return}
   const r=await rpc('imei_out_batch',{p_company:c,p_warehouse:w,p_invoice:d('oinv','')||null,p_imeis:S.scans,p_note:d('onote','')||null,p_allow_missing:am,p_model_raw:am?(d('omm','')+' '+d('omc','')+' '+d('omcol','')+' kr spec'):null});
-  S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_out',S.scans);drawOut()}
- catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
+  S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_out',S.scans);drawOut();if(r.saved)undoToast(r.saved+'대 출고 저장했습니다',[r.batch_id])}
+ catch(e){toast('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.',{kind:'err'});b.disabled=false}}
 
 /* ---------- 이관 (회사 간 이동) ---------- */
 function drawXfer(){
@@ -1110,18 +1155,18 @@ function drawXfer(){
  <button class="pri" id="sv" style="width:100%;min-height:48px" onclick="IM.saveXfer()">이관 저장</button>`;
  if(f){drawList();$('#sc').focus()}}
 async function saveXfer(){
- const f=d('xf',''),t=d('xt',''),w=d('xw','서울');if(!f||!t){alert('보내는 회사와 받는 회사를 선택하세요');return}
- if(f===t){alert('보내는 회사와 받는 회사가 같습니다');return}
- if(!S.scans.length){alert('스캔한 IMEI가 없습니다');return}
+ const f=d('xf',''),t=d('xt',''),w=d('xw','서울');if(!f||!t){toast('보내는 회사와 받는 회사를 선택하세요',{kind:'err'});return}
+ if(f===t){toast('보내는 회사와 받는 회사가 같습니다',{kind:'err'});return}
+ if(!S.scans.length){toast('스캔한 IMEI가 없습니다',{kind:'err'});return}
  const b=$('#sv');b.disabled=true;
  try{const r=await rpc('imei_transfer_batch',{p_from:f,p_to:t,p_warehouse:w,p_imeis:S.scans,p_note:d('xnote','')||null});
   S.res=r;const rej=new Set((r.rejected||[]).map(x=>x.imei));S.scans=S.scans.filter(x=>rej.has(x));if(r.saved)S.scans=[];lsSet('imei_scans_xfer',S.scans);drawXfer()}
- catch(e){alert('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.');b.disabled=false}}
+ catch(e){toast('저장하지 못했습니다: '+(e.message||e)+'\n스캔 내용은 그대로 남아 있습니다.',{kind:'err'});b.disabled=false}}
 
 /* ---------- 재고 ---------- */
-function drawStock(){$('#body').innerHTML='<div class="im-card"><div id="stk" class="mut">불러오는 중…</div></div>'}
+function drawStock(){$('#body').innerHTML='<div class="im-card"><div id="stk"><div class="pm-skel" style="width:70%"></div><div class="pm-skel"></div><div class="pm-skel" style="width:85%"></div><div class="pm-skel" style="width:55%"></div></div></div>'}
 async function loadStock(){try{S.stock=await rpc('imei_stock');const el=$('#stk');if(!el)return;
- if(!S.stock.length){el.textContent='아직 입고된 IMEI가 없습니다';return}
+ if(!S.stock.length){el.innerHTML='<div class="pm-empty">아직 입고된 IMEI가 없습니다.<br>「입고」 탭에서 스캔해 저장하면 여기에 표시됩니다.</div>';return}
  const by={};S.stock.forEach(r=>{(by[r.company+' · '+r.warehouse]=by[r.company+' · '+r.warehouse]||[]).push(r)});
  const tot=S.stock.reduce((a,r)=>({i:a.i+ +r.in_qty,o:a.o+ +r.out_qty,s:a.s+ +r.stock}),{i:0,o:0,s:0});
  el.innerHTML=`<div class="bold" style="margin-bottom:8px">전체: 입고 ${tot.i} · 출고 ${tot.o} · <span style="color:var(--ok)">재고 ${tot.s}</span></div>`+
@@ -1130,7 +1175,7 @@ async function loadStock(){try{S.stock=await rpc('imei_stock');const el=$('#stk'
 /* ---------- 내역·딩톡 ---------- */
 function drawHist(){$('#body').innerHTML=`<div class="im-card"><div class="im-row" style="align-items:center"><label style="flex:none"><input type="checkbox" id="pend" style="width:auto" onchange="IM.loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="IM.loadHist()">새로고침</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
 async function loadHist(){try{const p=$('#pend');S.batches=await rpc('imei_batches_list',{p_pending_only:p?p.checked:true});const el=$('#hl');if(!el)return;
- if(!S.batches.length){el.textContent='내역이 없습니다';return}
+ if(!S.batches.length){el.innerHTML='<div class="pm-empty">조건에 맞는 내역이 없습니다.</div>';return}
  el.innerHTML=`<table><tr><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':b.kind==='out'?'출고':'이관'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):b.kind==='out'?(b.invoice_no||'인보이스 없음'):(b.note||''))}</div></td><td class="n">${b.qty}</td>
  <td>${b.voided?'<span class="im-chip r">취소</span>':b.ding_at?'<span class="im-chip g">딩톡 '+fmt(b.ding_at)+'</span>':'<span class="im-chip w">미제출</span>'}</td><td><button class="sm" onclick="IM.openB(${i})">열기</button></td></tr>`).join('')}</table>`}catch(e){const el=$('#hl');if(el)el.textContent='오류: '+(e.message||e)}}
 async function openB(i){const b=S.batches[i];const u=await rpc('imei_batch_units',{p_batch:b.id});S.view={b,u};
@@ -1162,18 +1207,18 @@ async function fxApply(){const {b,u}=S.view;const m=$('#fxm').value,cp=$('#fxcp'
  if(!S.fxSel.size){msg.style.color='var(--bad)';msg.textContent='고칠 IMEI를 선택하세요';return}
  if(!m||!cp||!cl){msg.style.color='var(--bad)';msg.textContent='모델·용량·색상을 모두 선택하세요';return}
  const raw=m+' '+cp+' '+cl+' kr spec';
- if(!confirm(S.fxSel.size+'대를 '+rawName(raw)+'(으)로 정정합니다.'+(b.ding_at?'\n\n딩톡에는 이미 제출된 건입니다. 딩톡 쪽도 따로 고쳐야 합니다.':'')))return;
+ if(!await ask('모델·색상 정정',S.fxSel.size+'대를 '+rawName(raw)+'(으)로 정정합니다.'+(b.ding_at?'\n\n딩톡에는 이미 제출된 건입니다. 딩톡 쪽도 따로 고쳐야 합니다.':''),{yes:'정정'}))return;
  try{const n=await rpc('imei_fix_model',{p_batch:b.id,p_imeis:[...S.fxSel].map(i=>u[i].imei),p_model_raw:raw});
   await loadHist();const i=S.batches.findIndex(x=>x.id===b.id);if(i>=0){await openB(i)}else{$('#hv').innerHTML=''}
   const mm=$('#cm');if(mm)mm.textContent=n+'대 정정했습니다'}catch(e){msg.style.color='var(--bad)';msg.textContent='정정하지 못했습니다: '+(e.message||e)}}
 async function saveInv(){const {b}=S.view;const v=$('#invn').value.trim(),m=$('#invm');
  try{await rpc('imei_set_invoice',{p_batch:b.id,p_invoice:v});b.invoice_no=v||null;const x=S.batches.find(y=>y.id===b.id);if(x)x.invoice_no=b.invoice_no;m.style.color='var(--ok)';m.textContent=v?'저장했습니다':'번호를 비웠습니다';loadHist()}
  catch(e){m.style.color='var(--bad)';m.textContent='저장하지 못했습니다: '+(e.message||e)}}
-async function copyChunk(k){const u=S.view.u.slice(k*200,k*200+200).map(x=>x.imei).join('\n');try{await navigator.clipboard.writeText(u);$('#cm').textContent=(k*200+1)+'~'+(k*200+u.split('\n').length)+' 복사했습니다'}catch(e){prompt('복사하세요',u)}}
+async function copyChunk(k){const u=S.view.u.slice(k*200,k*200+200).map(x=>x.imei).join('\n');try{await navigator.clipboard.writeText(u);$('#cm').textContent=(k*200+1)+'~'+(k*200+u.split('\n').length)+' 복사했습니다'}catch(e){toast('자동 복사가 되지 않았습니다. 아래 화면에서 직접 복사하세요.',{kind:'err'})}}
 function dlB(){const {b,u}=S.view;csv([['IMEI','모델','수량','창고']].concat(u.map(x=>[x.imei,exportModel(x.model_raw),1,x.in_warehouse])),b.batch_no+'.csv')}
 async function dingMark(id){await rpc('imei_ding_mark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
 async function dingUn(id){await rpc('imei_ding_unmark',{p_batch:id});$('#hv').innerHTML='';loadHist()}
-async function voidB(id){const r=prompt('취소 사유를 입력하세요 (입고 취소 시 해당 IMEI가 모두 사라지고, 출고 취소 시 재고로 돌아갑니다)');if(!r)return;try{await rpc('imei_batch_void',{p_batch:id,p_reason:r});$('#hv').innerHTML='';loadHist()}catch(e){alert(e.message)}}
+async function voidB(id){const r=await ask('배치 취소','입고 취소 시 해당 IMEI가 모두 사라지고, 출고 취소 시 재고로 돌아갑니다.',{input:'취소 사유를 입력하세요',yes:'배치 취소',danger:true});if(!r)return;try{await rpc('imei_batch_void',{p_batch:id,p_reason:r});$('#hv').innerHTML='';loadHist();toast('배치를 취소했습니다',{kind:'ok'})}catch(e){toast(e.message,{kind:'err'})}}
 
 /* ---------- 백업·조회 ---------- */
 function drawBak(){$('#body').innerHTML=`<div class="im-card"><div class="bold">IMEI 조회</div><div class="im-row" style="margin-top:8px"><input id="fq" inputmode="numeric" placeholder="IMEI 15자리" onkeydown="if(event.key==='Enter')IM.find()"><button class="fix pri" onclick="IM.find()">조회</button></div><div id="fr" style="margin-top:8px"></div></div>
@@ -1197,11 +1242,11 @@ function mcmp(a,b){const x=mkey(a),y=mkey(b);return x.ser-y.ser||x.vr-y.vr||x.ca
 function glabel(base){const m=LINEUP.find(x=>x[1]===base);return m?m[0]:base.replace(/^iphone\s*/i,'iPhone ')}
 let REP=null,repMonth=null,repDay=null;
 const nfm=n=>Number(n||0).toLocaleString('ko-KR');
-function drawRep(){$('#body').innerHTML='<div id="rp" class="im-card mut">불러오는 중…</div>'}
+function drawRep(){$('#body').innerHTML='<div id="rp" class="im-card"><div class="pm-skel" style="width:70%"></div><div class="pm-skel"></div><div class="pm-skel" style="width:85%"></div><div class="pm-skel" style="width:55%"></div></div>'}
 async function loadRep(){
  const el=$('#rp');if(!el)return;
  try{REP=await rpc('imei_out_daily',{p_from:'2026-01-01',p_to:kd(new Date())});
-  if(!REP.length){el.textContent='출고 기록이 없습니다';return}
+  if(!REP.length){el.innerHTML='<div class="pm-empty">출고 기록이 없습니다.</div>';return}
   const ms=[...new Set(REP.map(r=>String(r.d).slice(0,7)))].sort();
   if(!repMonth||!ms.includes(repMonth))repMonth=ms[ms.length-1];repDay=null;repRender()}
  catch(e){el.textContent='오류: '+(e.message||e)}}
@@ -1251,10 +1296,10 @@ function repRender(){
 let LED=null,REC=null,ledMonth=null;
 const curMonth=()=>kd(new Date()).slice(0,7);
 function monthEnd(m){const [Y,M]=m.split('-').map(Number);return m+'-'+String(new Date(Date.UTC(Y,M,0)).getUTCDate()).padStart(2,'0')}
-function drawLed(){if(!ledMonth)ledMonth=curMonth();$('#body').innerHTML='<div id="lg" class="im-card mut">불러오는 중…</div>'}
+function drawLed(){if(!ledMonth)ledMonth=curMonth();$('#body').innerHTML='<div id="lg" class="im-card"><div class="pm-skel" style="width:70%"></div><div class="pm-skel"></div><div class="pm-skel" style="width:85%"></div><div class="pm-skel" style="width:55%"></div></div>'}
 function ledNav(dl){const [Y,M]=ledMonth.split('-').map(Number);const d=new Date(Date.UTC(Y,M-1+dl,1));const k=d.toISOString().slice(0,7);if(k>curMonth()||k<'2026-05')return;ledMonth=k;loadLed()}
 async function loadLed(){
- const el=$('#lg');if(!el)return;if(!ledMonth)ledMonth=curMonth();el.textContent='불러오는 중…';
+ const el=$('#lg');if(!el)return;if(!ledMonth)ledMonth=curMonth();el.innerHTML='<div class="pm-skel" style="width:70%"></div><div class="pm-skel"></div><div class="pm-skel" style="width:85%"></div><div class="pm-skel" style="width:55%"></div>';
  try{LED=await rpc('imei_ledger',{p_from:ledMonth+'-01',p_to:monthEnd(ledMonth)});
   try{REC=await rpc('imei_receipt_compare',{p_from:ledMonth+'-01',p_to:monthEnd(ledMonth)})}catch(e){REC=null}
   ledRender()}catch(e){el.textContent='오류: '+(e.message||e)}}
@@ -1275,7 +1320,7 @@ function ledRender(){
  const [Y,M]=ledMonth.split('-').map(Number);
  const cos=[...new Set(LED.map(r=>r.company))].sort();
  let h=`<div class="im-card"><div class="flexbetween"><button class="sm" onclick="IM.ledNav(-1)">◀</button><div class="bold" style="font-size:16px">${Y}년 ${M}월 수불</div><button class="sm" onclick="IM.ledNav(1)">▶</button></div><div class="small mut" style="margin-top:6px">기초 + 입고 + 이관 들어옴 − 출고 − 이관 나감 = 기말. 입고 기록이 없는 과거 출고는 제외한 숫자입니다.</div></div>`;
- if(!LED.length)h+='<div class="im-card mut">이 달에는 수불 기록이 없습니다</div>';
+ if(!LED.length)h+='<div class="im-card"><div class="pm-empty">이 달에는 수불 기록이 없습니다.</div></div>';
  cos.forEach(c=>{h+=`<div class="im-card"><div class="bold" style="margin-bottom:8px">${esc(c)}</div>${ledBlock(LED.filter(r=>r.company===c))}</div>`});
  if(REC&&REC.length){
   const nm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -1347,7 +1392,7 @@ async function impGo(){
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];S.smap=(S.tab==='in'&&lsGet('imei_smap_in'))||{};
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={saveInv,curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={toast,ask,saveInv,curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4628,7 +4673,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261222-111000';
+const BUILD = 'b20261222-120000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
