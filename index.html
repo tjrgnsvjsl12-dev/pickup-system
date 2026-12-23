@@ -204,6 +204,7 @@ input:focus,select:focus,textarea:focus,.im-root input:focus,.im-root select:foc
 @media (max-width:560px){body{padding:12px;padding-block:18px}.card,.im-root .im-card{padding:14px}.im-root .im-row>*{min-width:100px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 오늘 할 일 · 전체 검색 · 최근 모델 */
+.im-root .htb{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.im-root .htb>*{margin:0;min-width:0;align-self:center}.im-root .htb button{flex:none;height:36px;min-height:36px;padding:0 14px;font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
 .im-root .gsrch{display:flex;gap:8px;margin-bottom:10px}.im-root .gsrch input{flex:1;min-width:0}.im-root .gsrch button{flex:none}
 .im-root .gres{margin-bottom:12px}
 .im-root .tl{border-left:2px solid var(--border);margin:8px 0 2px 6px;padding-left:12px;font-size:13px;line-height:1.6}
@@ -1227,7 +1228,7 @@ async function loadStock(){try{S.stock=await rpc('imei_stock');const el=$('#stk'
  Object.entries(by).map(([k,rows])=>`<div class="bold" style="margin-top:14px">${esc(k)} <span class="im-chip g">재고 ${rows.reduce((a,r)=>a+ +r.stock,0)}</span></div><table><tr><th>모델</th><th class="n">입고</th><th class="n">출고</th><th class="n">재고</th></tr>${rows.map(r=>`<tr><td>${esc(rawName(r.model_raw))}</td><td class="n">${r.in_qty}</td><td class="n">${r.out_qty}</td><td class="n bold">${r.stock}</td></tr>`).join('')}</table>`).join('')}catch(e){const el=$('#stk');if(el)el.textContent='오류: '+(e.message||e)}}
 
 /* ---------- 내역·딩톡 ---------- */
-function drawHist(){$('#body').innerHTML=`<div class="im-card"><div class="im-row" style="align-items:center"><label style="flex:none"><input type="checkbox" id="pend" style="width:auto" onchange="IM.loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="IM.loadHist()">새로고침</button><button class="fix sm" onclick="IM.hSel(true)">전체 선택</button><button class="fix sm" onclick="IM.hSel(false)">선택 해제</button><button class="ok sm" id="h2d" onclick="IM.dingBulk()">선택한 것 딩톡 제출 완료 표시</button><button class="pri sm" id="h2o" onclick="IM.toOut()">선택한 입고분 → 출고로 담기</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
+function drawHist(){$('#body').innerHTML=`<div class="im-card"><div class="htb"><label style="flex:none;display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="pend" style="width:auto" onchange="IM.loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="IM.loadHist()">새로고침</button><button class="fix sm" onclick="IM.hSel(true)">전체 선택</button><button class="fix sm" onclick="IM.hSel(false)">선택 해제</button><button class="ok sm" id="h2d" onclick="IM.dingBulk()">선택한 것 딩톡 제출 완료 표시</button><button class="pri sm" id="h2o" onclick="IM.toOut()">선택한 입고분 → 출고로 담기</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
 async function loadHist(){try{const p=$('#pend');S.batches=await rpc('imei_batches_list',{p_pending_only:p?p.checked:true});const el=$('#hl');if(!el)return;
  if(!S.batches.length){el.innerHTML='<div class="pm-empty">조건에 맞는 내역이 없습니다.</div>';return}
  el.innerHTML=`<table><tr><th></th><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${!b.voided?`<input type="checkbox" class="hck" data-i="${i}" style="width:auto;min-height:0">`:''}</td><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':b.kind==='out'?'출고':'이관'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):b.kind==='out'?(b.invoice_no||'인보이스 없음'):(b.note||''))}</div></td><td class="n">${b.qty}</td>
@@ -4748,7 +4749,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261223-145500';
+const BUILD = 'b20261223-150000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
