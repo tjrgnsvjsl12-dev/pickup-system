@@ -3909,7 +3909,7 @@ window.IM={gsearch,gclear,recUse,loadHome,toast,ask,saveInv,curM,fxOpen,fxMod,fx
     const buyCoSel = buyCompanyField('');
     card.appendChild(buyCoSel);
     card.appendChild(h('label',{text:t('receivedDate'),style:'margin-top:8px'}));
-    const dateInput = h('input',{type:'date',value:new Date().toISOString().slice(0,10)});
+    const dateInput = h('input',{type:'date',value:new Date(Date.now()+9*3600*1000).toISOString().slice(0,10)});
     card.appendChild(dateInput);
     card.appendChild(h('label',{text:t('batchLines'),style:'margin-top:12px'}));
 
@@ -4025,6 +4025,7 @@ window.IM={gsearch,gclear,recUse,loadHome,toast,ask,saveInv,curM,fxOpen,fxMod,fx
       const { error } = await sb.rpc('add_supplier_batch', { p_company_name: companyInput.value.trim(), p_received_date: dateInput.value, p_note: noteInput.value.trim(), p_items: items, p_buy_company: buyCoSel.value });
       btn.disabled=false; btn.textContent=t('registerBatch');
       if(error){ err.textContent=error.message; err.className='err'; return; }
+      try{ IM.toast('공급업체 입고 '+items.length+'줄 · '+items.reduce((a,x)=>a+x.qty,0)+'대 저장했습니다 ('+companyInput.value.trim()+' · '+dateInput.value+')',{kind:'ok',ms:6000}); }catch(e){}
       drawDashboard();
     };
     card.appendChild(btn);
@@ -4727,7 +4728,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261222-131000';
+const BUILD = 'b20261223-110500';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
