@@ -1227,11 +1227,22 @@ async function loadStock(){try{S.stock=await rpc('imei_stock');const el=$('#stk'
  Object.entries(by).map(([k,rows])=>`<div class="bold" style="margin-top:14px">${esc(k)} <span class="im-chip g">재고 ${rows.reduce((a,r)=>a+ +r.stock,0)}</span></div><table><tr><th>모델</th><th class="n">입고</th><th class="n">출고</th><th class="n">재고</th></tr>${rows.map(r=>`<tr><td>${esc(rawName(r.model_raw))}</td><td class="n">${r.in_qty}</td><td class="n">${r.out_qty}</td><td class="n bold">${r.stock}</td></tr>`).join('')}</table>`).join('')}catch(e){const el=$('#stk');if(el)el.textContent='오류: '+(e.message||e)}}
 
 /* ---------- 내역·딩톡 ---------- */
-function drawHist(){$('#body').innerHTML=`<div class="im-card"><div class="im-row" style="align-items:center"><label style="flex:none"><input type="checkbox" id="pend" style="width:auto" onchange="IM.loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="IM.loadHist()">새로고침</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
+function drawHist(){$('#body').innerHTML=`<div class="im-card"><div class="im-row" style="align-items:center"><label style="flex:none"><input type="checkbox" id="pend" style="width:auto" onchange="IM.loadHist()" checked> 딩톡 미제출만</label><button class="fix sm" onclick="IM.loadHist()">새로고침</button><button class="fix sm" onclick="IM.hSel(true)">입고 전체 선택</button><button class="fix sm" onclick="IM.hSel(false)">선택 해제</button><button class="pri sm" id="h2o" onclick="IM.toOut()">선택한 입고분 → 출고로 담기</button></div><div id="hl" class="mut" style="margin-top:10px">불러오는 중…</div></div><div id="hv"></div>`}
 async function loadHist(){try{const p=$('#pend');S.batches=await rpc('imei_batches_list',{p_pending_only:p?p.checked:true});const el=$('#hl');if(!el)return;
  if(!S.batches.length){el.innerHTML='<div class="pm-empty">조건에 맞는 내역이 없습니다.</div>';return}
- el.innerHTML=`<table><tr><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':b.kind==='out'?'출고':'이관'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):b.kind==='out'?(b.invoice_no||'인보이스 없음'):(b.note||''))}</div></td><td class="n">${b.qty}</td>
+ el.innerHTML=`<table><tr><th></th><th>일시</th><th>구분</th><th>배치</th><th class="n">수량</th><th>상태</th><th></th></tr>${S.batches.map((b,i)=>`<tr><td>${b.kind==='in'&&!b.voided?`<input type="checkbox" class="hck" data-i="${i}" style="width:auto;min-height:0">`:''}</td><td>${fmt(b.created_at)}<div class="small mut">${esc(b.created_by_name||'')}</div></td><td>${b.kind==='in'?'입고':b.kind==='out'?'출고':'이관'}</td><td>${esc(b.batch_no)}<div class="small mut">${esc(b.kind==='in'?(b.source||'')+' · '+rawName(b.model_raw):b.kind==='out'?(b.invoice_no||'인보이스 없음'):(b.note||''))}</div></td><td class="n">${b.qty}</td>
  <td>${b.voided?'<span class="im-chip r">취소</span>':b.ding_at?'<span class="im-chip g">딩톡 '+fmt(b.ding_at)+'</span>':'<span class="im-chip w">미제출</span>'}</td><td><button class="sm" onclick="IM.openB(${i})">열기</button></td></tr>`).join('')}</table>`}catch(e){const el=$('#hl');if(el)el.textContent='오류: '+(e.message||e)}}
+function hSel(on){document.querySelectorAll('.hck').forEach(c=>c.checked=on)}
+async function toOut(){const idx=[...document.querySelectorAll('.hck:checked')].map(c=>+c.dataset.i);
+ if(!idx.length){toast('출고로 담을 입고 배치를 체크하세요',{kind:'err'});return}
+ const bs=idx.map(i=>S.batches[i]),cs=[...new Set(bs.map(b=>b.company))],ws=[...new Set(bs.map(b=>b.warehouse))];
+ if(cs.length>1){toast('회사가 다른 배치가 섞여 있습니다 ('+cs.join(', ')+'). 한 회사씩 선택하세요',{kind:'err'});return}
+ const btn=$('#h2o');if(btn)btn.disabled=true;
+ try{const all=[];for(const b of bs){const u=await rpc('imei_batch_units',{p_batch:b.id});(u||[]).forEach(x=>{if(!all.includes(x.imei))all.push(x.imei)})}
+  if(!all.length){toast('담을 IMEI가 없습니다',{kind:'err'});if(btn)btn.disabled=false;return}
+  if(!await ask('출고로 담기',cs[0]+' · '+(ws.length===1?ws[0]:'창고 혼합')+'\n입고 '+bs.length+'개 배치, 합계 '+all.length+'대를 출고 화면에 그대로 담습니다.\n(담은 뒤 인보이스 번호를 넣고 「출고 저장」을 누르면 출고됩니다)',{yes:'출고 화면으로'})){if(btn)btn.disabled=false;return}
+  sd('oc',cs[0]);if(ws.length===1)sd('ow',ws[0]);sd('oam',false);lsSet('imei_scans_out',all);setTab('out');toast(all.length+'대를 출고 목록에 담았습니다. 인보이스 번호 확인 후 저장하세요',{kind:'ok',ms:6000})}
+ catch(e){toast(e.message||String(e),{kind:'err'});if(btn)btn.disabled=false}}
 async function openB(i){const b=S.batches[i];const u=await rpc('imei_batch_units',{p_batch:b.id});S.view={b,u};
  const chunks=[];for(let k=0;k<u.length;k+=200)chunks.push(u.slice(k,k+200));
  const sum={};u.forEach(x=>sum[x.model_raw]=(sum[x.model_raw]||0)+1);
@@ -1446,7 +1457,7 @@ async function impGo(){
 
 function mount(el){root=el;S.draft=lsGet('imei_draft')||{};S.scans=lsGet('imei_scans_'+S.tab)||[];S.smap=(S.tab==='in'&&lsGet('imei_smap_in'))||{};
  rpc('imei_options_list').then(o=>{S.opts={company:o.filter(x=>x.kind==='company'),source:o.filter(x=>x.kind==='source')};render();if(S.tab==='stock')loadStock();if(S.tab==='hist')loadHist();if(S.tab==='home')loadHome()}).catch(e=>{root.innerHTML='<div class="im-card err">연결하지 못했습니다: '+esc(e.message||e)+'</div>'})}
-window.IM={gsearch,gclear,recUse,loadHome,toast,ask,saveInv,curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
+window.IM={hSel,toOut,gsearch,gclear,recUse,loadHome,toast,ask,saveInv,curM,fxOpen,fxMod,fxTog,fxAll,fxRange,fxApply,exportModel,S,lsSet,mount,ledNav,loadLed,repM,repNav,repD,impMM,drawXfer,saveXfer,loadRep,impPick,impExc,impGo,setTab,sd,drawIn,onScan,undoLast,clearScans,bulkAdd,addSource,saveIn,saveOut,drawOut,loadHist,openB,copyChunk,dlB,dingMark,dingUn,voidB,find,backup,drawStock};
   })();
   function drawImeiSection(){
     document.body.style.maxWidth='980px';
@@ -4728,7 +4739,7 @@ ${orderLines}
 
 
 // ===== 새 버전 알림: 배포가 되면 화면 위에 알림을 띄우고 한 번 눌러 새로고침 =====
-const BUILD = 'b20261223-110500';
+const BUILD = 'b20261223-132000';
 function startUpdateWatcher(){
   let shown = false;
   const showBanner = ()=>{
